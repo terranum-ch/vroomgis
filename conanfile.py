@@ -29,14 +29,24 @@ class vroomgis(ConanFile):
 
 
     def requirements(self):
-        self.requires("wxwidgets/3.3.3")
-        self.requires("gdal/3.13.0")
+        self.requires("wxwidgets/3.3.4")
+        # Les binaires ConanCenter de gdal/3.13.3 (et arrow/26) sont compilés en
+        # C++20 : passer "-s gdal/*:compiler.cppstd=gnu20 -s arrow/*:compiler.cppstd=gnu20"
+        # (ou "=20" avec msvc), voir README.
+        self.requires("gdal/3.13.3")
 
-        # Alignement sur le binaire GDAL de ConanCenter.
-        self.requires("arrow/19.0.1", override=True)
-        self.requires("boost/1.90.0", override=True)
-        self.requires("libcurl/8.20.0")
-        self.requires("expat/2.8.1", override=True)
+        # Alignement sur les binaires gdal/3.13.3 et wxwidgets/3.3.4 de ConanCenter
+        # (versions utilisées pour leur package_id).
+        self.requires("arrow/26.0.1", override=True)
+        self.requires("boost/1.91.0", override=True)
+        self.requires("libcurl/8.23.0")
+        self.requires("expat/2.11.0", override=True)
+        if self.settings.os == "Linux":
+            # Le binaire Linux de wxwidgets/3.3.4 a été construit avec pango 1.57,
+            # wayland 1.24 et cette révision de gtk/3.24.51.
+            self.requires("pango/1.57.0", override=True)
+            self.requires("wayland/1.24.0", override=True)
+            self.requires("gtk/3.24.51#aeb1ddb4060af7179dd61c5070d829a4", override=True)
 
         # vroomDrawer's About dialog includes these libraries' version headers.
         if self.options.build_apps:

@@ -13,12 +13,15 @@ vroomGIS uses [Conan 2](https://conan.io) and [CMake](https://cmake.org).
 From the repository root, install the dependencies and build using:
 
 ```bash
-conan install . --build=missing --build='~gdal/*'
-conan build .
+conan install . --build=missing -s 'gdal/*:compiler.cppstd=gnu20' -s 'arrow/*:compiler.cppstd=gnu20'
+conan build . -s 'gdal/*:compiler.cppstd=gnu20' -s 'arrow/*:compiler.cppstd=gnu20'
 ```
 
-The GDAL exclusion requires an available GDAL binary; other missing dependencies
-are built from source. With CMake 3.23 or newer, the generated presets can also be
+With MSVC, use `compiler.cppstd=20` instead of `gnu20`. The ConanCenter binaries of
+GDAL 3.13.3 and Arrow 26 are built in C++20; without these settings GDAL is
+reported as invalid. The rest of the project stays in C++17. The dependency
+versions in `conanfile.py` match the ConanCenter binaries, so `--build=missing`
+should only build what ConanCenter does not provide. With CMake 3.23 or newer, the generated presets can also be
 used directly after installation:
 
 ```bash
