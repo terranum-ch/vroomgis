@@ -20,6 +20,17 @@ endif ()
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# Export compile_commands.json for clangd (code navigation in Zed, VS Code...).
+# A symbolic link at the root of the sources points to the last configured build
+# folder, where clangd finds it.
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+if (NOT WIN32 AND NOT CMAKE_SOURCE_DIR STREQUAL CMAKE_BINARY_DIR)
+    file(CREATE_LINK
+            "${CMAKE_BINARY_DIR}/compile_commands.json"
+            "${CMAKE_SOURCE_DIR}/compile_commands.json"
+            SYMBOLIC)
+endif ()
+
 # project versioning
 set(${PROJECT_NAME}_MAJOR_VERSION "1")
 set(${PROJECT_NAME}_MINOR_VERSION "0")

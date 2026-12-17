@@ -15,6 +15,7 @@
  *                                                                         *
  ***************************************************************************/
 
+#include <wx/toolbar.h>
 #ifdef USE_VLD
 #include <vld.h>  // Visual Leak Detector (https://vld.codeplex.com/)
 #endif
@@ -189,14 +190,8 @@ vrLayer* vroomDrawerFrame::_GetMemoryLayerPoints(const wxFileName& name, int num
 }
 
 void vroomDrawerFrame::_CreateToolbar() {
-    long myStyle = wxTB_FLAT | wxTB_HORIZONTAL;
-    // conditionnal compilation for better look under win32
-#ifndef __WXMSW__
-    myStyle += wxTB_TEXT;
-#endif
-
     wxToolBar* m_toolBar1;
-    m_toolBar1 = this->CreateToolBar(myStyle, wxID_ANY);
+    m_toolBar1 = this->CreateToolBar(wxTB_DEFAULT_STYLE, wxID_ANY);
     m_toolBar1->SetToolBitmapSize(wxSize(32, 32));
     wxString mySelectName = _("Select");
     m_toolBar1->AddTool(ID_MENU_SELECT, mySelectName, vrBitmaps::GetToolbarBitmap(vrBitmaps::SELECT), wxNullBitmap, wxITEM_NORMAL,

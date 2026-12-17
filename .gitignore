@@ -36,3 +36,7 @@ CMakeUserPresets.json
 
 # ignore the vroomgis version file
 vroomgis/src/vrversion.h
+
+# clangd compilation database (link created by CMake)
+compile_commands.json
+.cache/
