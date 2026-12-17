@@ -194,6 +194,8 @@ OGRGeometry* vrShapeEditorPolygon::GetGeometryRef() {
 
     OGRLinearRing myRing;
     myRing.addSubLineString(myLine);
+    // close the ring before adding it, otherwise GDAL warns about a non closed ring
+    myRing.closeRings();
 
     OGRGeometry* myGeom = OGRGeometryFactory::createGeometry(wkbPolygon);
     OGRPolygon* myPolygonGeom = (OGRPolygon*)myGeom;
