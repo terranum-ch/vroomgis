@@ -109,6 +109,9 @@ bool vrRenderVectorC2PDips::SetDipColour(const wxColour& colour, long familyid, 
         if (m_dipColours.Item(i).m_familyID == familyid) {
             m_dipColours.Item(i).m_colour = colour;
             m_dipColours.Item(i).m_visible = visible;
+            // invalidate the colour cache used by GetDipColour()
+            m_memoryFamilyID = wxNOT_FOUND;
+            m_memoryColour = wxColour();
             return true;
         }
     }
@@ -209,6 +212,8 @@ vrRenderVectorC2PPoly::~vrRenderVectorC2PPoly() {
 
 void vrRenderVectorC2PPoly::ClearPolyColours() {
     m_polyColours.Clear();
+    m_memoryFamilyID = wxNOT_FOUND;
+    m_memoryColour = wxColour();
 }
 
 bool vrRenderVectorC2PPoly::AddPolyColour(const wxColour& colour, long familyid) {
@@ -230,6 +235,9 @@ bool vrRenderVectorC2PPoly::SetPolyColour(const wxColour& colour, long familyid)
     for (unsigned int i = 0; i < m_polyColours.GetCount(); i++) {
         if (m_polyColours.Item(i).m_familyID == familyid) {
             m_polyColours.Item(i).m_colour = colour;
+            // invalidate the colour cache used by GetPolyColour()
+            m_memoryFamilyID = wxNOT_FOUND;
+            m_memoryColour = wxColour();
             return true;
         }
     }
