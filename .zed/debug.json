@@ -1,0 +1,172 @@
+// Zed debug configurations for vroomGIS. See https://zed.dev/docs/debugger
+// Start with "debugger: start" (F4) and pick a configuration.
+//
+// Before launching, each configuration builds its target in Debug (Conan install
+// with the project in Debug and the dependencies in Release from ConanCenter,
+// and CMake configure if needed), then writes build/Debug/conanrun.env
+// (GDAL_DATA, PROJ_DATA, OPENSSL_MODULES), loaded by CodeLLDB through "envFile".
+[
+  // ---------- Applications (macOS: .app bundles) ----------
+  {
+    "label": "Debug vroomLoader (macOS)",
+    "adapter": "CodeLLDB",
+    "request": "launch",
+    "program": "$ZED_WORKTREE_ROOT/build/Debug/app/vroomloader/vroomLoader.app/Contents/MacOS/vroomLoader",
+    "args": [],
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "envFile": "$ZED_WORKTREE_ROOT/build/Debug/conanrun.env",
+    "build": {
+      "command": "sh",
+      "args": [
+        "-c",
+        "{ test -f build/Debug/generators/conan_toolchain.cmake || { conan install . --build=missing -s build_type=Release -s \"&:build_type=Debug\" -s \"gdal/*:compiler.cppstd=gnu20\" -s \"arrow/*:compiler.cppstd=gnu20\" && ( . build/Debug/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Debug/conanrun.env; }; } && { test -f build/Debug/CMakeCache.txt || cmake --preset conan-debug; } && cmake --build --preset conan-debug --target vroomLoader && ( . build/Debug/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Debug/conanrun.env"
+      ],
+      "cwd": "$ZED_WORKTREE_ROOT"
+    }
+  },
+  {
+    "label": "Debug vroomDrawer (macOS)",
+    "adapter": "CodeLLDB",
+    "request": "launch",
+    "program": "$ZED_WORKTREE_ROOT/build/Debug/app/vroomdrawer/vroomDrawer.app/Contents/MacOS/vroomDrawer",
+    "args": [],
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "envFile": "$ZED_WORKTREE_ROOT/build/Debug/conanrun.env",
+    "build": {
+      "command": "sh",
+      "args": [
+        "-c",
+        "{ test -f build/Debug/generators/conan_toolchain.cmake || { conan install . --build=missing -s build_type=Release -s \"&:build_type=Debug\" -s \"gdal/*:compiler.cppstd=gnu20\" -s \"arrow/*:compiler.cppstd=gnu20\" && ( . build/Debug/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Debug/conanrun.env; }; } && { test -f build/Debug/CMakeCache.txt || cmake --preset conan-debug; } && cmake --build --preset conan-debug --target vroomDrawer && ( . build/Debug/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Debug/conanrun.env"
+      ],
+      "cwd": "$ZED_WORKTREE_ROOT"
+    }
+  },
+  {
+    "label": "Debug vroomTwin (macOS)",
+    "adapter": "CodeLLDB",
+    "request": "launch",
+    "program": "$ZED_WORKTREE_ROOT/build/Debug/app/vroomtwin/vroomTwin.app/Contents/MacOS/vroomTwin",
+    "args": [],
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "envFile": "$ZED_WORKTREE_ROOT/build/Debug/conanrun.env",
+    "build": {
+      "command": "sh",
+      "args": [
+        "-c",
+        "{ test -f build/Debug/generators/conan_toolchain.cmake || { conan install . --build=missing -s build_type=Release -s \"&:build_type=Debug\" -s \"gdal/*:compiler.cppstd=gnu20\" -s \"arrow/*:compiler.cppstd=gnu20\" && ( . build/Debug/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Debug/conanrun.env; }; } && { test -f build/Debug/CMakeCache.txt || cmake --preset conan-debug; } && cmake --build --preset conan-debug --target vroomTwin && ( . build/Debug/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Debug/conanrun.env"
+      ],
+      "cwd": "$ZED_WORKTREE_ROOT"
+    }
+  },
+
+  // ---------- Applications (Linux) ----------
+  {
+    "label": "Debug vroomLoader (Linux)",
+    "adapter": "CodeLLDB",
+    "request": "launch",
+    "program": "$ZED_WORKTREE_ROOT/build/Debug/app/vroomloader/vroomLoader",
+    "args": [],
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "envFile": "$ZED_WORKTREE_ROOT/build/Debug/conanrun.env",
+    "build": {
+      "command": "sh",
+      "args": [
+        "-c",
+        "{ test -f build/Debug/generators/conan_toolchain.cmake || { conan install . --build=missing -s build_type=Release -s \"&:build_type=Debug\" -s \"gdal/*:compiler.cppstd=gnu20\" -s \"arrow/*:compiler.cppstd=gnu20\" && ( . build/Debug/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Debug/conanrun.env; }; } && { test -f build/Debug/CMakeCache.txt || cmake --preset conan-debug; } && cmake --build --preset conan-debug --target vroomLoader && ( . build/Debug/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Debug/conanrun.env"
+      ],
+      "cwd": "$ZED_WORKTREE_ROOT"
+    }
+  },
+  {
+    "label": "Debug vroomDrawer (Linux)",
+    "adapter": "CodeLLDB",
+    "request": "launch",
+    "program": "$ZED_WORKTREE_ROOT/build/Debug/app/vroomdrawer/vroomDrawer",
+    "args": [],
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "envFile": "$ZED_WORKTREE_ROOT/build/Debug/conanrun.env",
+    "build": {
+      "command": "sh",
+      "args": [
+        "-c",
+        "{ test -f build/Debug/generators/conan_toolchain.cmake || { conan install . --build=missing -s build_type=Release -s \"&:build_type=Debug\" -s \"gdal/*:compiler.cppstd=gnu20\" -s \"arrow/*:compiler.cppstd=gnu20\" && ( . build/Debug/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Debug/conanrun.env; }; } && { test -f build/Debug/CMakeCache.txt || cmake --preset conan-debug; } && cmake --build --preset conan-debug --target vroomDrawer && ( . build/Debug/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Debug/conanrun.env"
+      ],
+      "cwd": "$ZED_WORKTREE_ROOT"
+    }
+  },
+  {
+    "label": "Debug vroomTwin (Linux)",
+    "adapter": "CodeLLDB",
+    "request": "launch",
+    "program": "$ZED_WORKTREE_ROOT/build/Debug/app/vroomtwin/vroomTwin",
+    "args": [],
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "envFile": "$ZED_WORKTREE_ROOT/build/Debug/conanrun.env",
+    "build": {
+      "command": "sh",
+      "args": [
+        "-c",
+        "{ test -f build/Debug/generators/conan_toolchain.cmake || { conan install . --build=missing -s build_type=Release -s \"&:build_type=Debug\" -s \"gdal/*:compiler.cppstd=gnu20\" -s \"arrow/*:compiler.cppstd=gnu20\" && ( . build/Debug/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Debug/conanrun.env; }; } && { test -f build/Debug/CMakeCache.txt || cmake --preset conan-debug; } && cmake --build --preset conan-debug --target vroomTwin && ( . build/Debug/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Debug/conanrun.env"
+      ],
+      "cwd": "$ZED_WORKTREE_ROOT"
+    }
+  },
+
+  // ---------- Tests ----------
+  {
+    "label": "Debug Unittest (all tests)",
+    "adapter": "CodeLLDB",
+    "request": "launch",
+    "program": "$ZED_WORKTREE_ROOT/build/Debug/test/Unittest",
+    "args": [
+      "--gtest_break_on_failure"
+    ],
+    "cwd": "$ZED_WORKTREE_ROOT/test/src",
+    "envFile": "$ZED_WORKTREE_ROOT/build/Debug/conanrun.env",
+    "build": {
+      "command": "sh",
+      "args": [
+        "-c",
+        "{ test -f build/Debug/generators/conan_toolchain.cmake || { conan install . --build=missing -s build_type=Release -s \"&:build_type=Debug\" -s \"gdal/*:compiler.cppstd=gnu20\" -s \"arrow/*:compiler.cppstd=gnu20\" && ( . build/Debug/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Debug/conanrun.env; }; } && { test -f build/Debug/CMakeCache.txt || cmake --preset conan-debug; } && cmake --build --preset conan-debug --target Unittest && ( . build/Debug/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Debug/conanrun.env"
+      ],
+      "cwd": "$ZED_WORKTREE_ROOT"
+    }
+  },
+  {
+    "label": "Debug Unittest (tests matching the selected text)",
+    "adapter": "CodeLLDB",
+    "request": "launch",
+    "program": "$ZED_WORKTREE_ROOT/build/Debug/test/Unittest",
+    "args": [
+      "--gtest_break_on_failure",
+      "--gtest_filter=*$ZED_SELECTED_TEXT*"
+    ],
+    "cwd": "$ZED_WORKTREE_ROOT/test/src",
+    "envFile": "$ZED_WORKTREE_ROOT/build/Debug/conanrun.env",
+    "build": {
+      "command": "sh",
+      "args": [
+        "-c",
+        "{ test -f build/Debug/generators/conan_toolchain.cmake || { conan install . --build=missing -s build_type=Release -s \"&:build_type=Debug\" -s \"gdal/*:compiler.cppstd=gnu20\" -s \"arrow/*:compiler.cppstd=gnu20\" && ( . build/Debug/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Debug/conanrun.env; }; } && { test -f build/Debug/CMakeCache.txt || cmake --preset conan-debug; } && cmake --build --preset conan-debug --target Unittest && ( . build/Debug/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Debug/conanrun.env"
+      ],
+      "cwd": "$ZED_WORKTREE_ROOT"
+    }
+  },
+  {
+    "label": "Debug drawspeedtest",
+    "adapter": "CodeLLDB",
+    "request": "launch",
+    "program": "$ZED_WORKTREE_ROOT/build/Debug/test/app/drawspeedtest/drawspeedtest",
+    "args": [],
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "envFile": "$ZED_WORKTREE_ROOT/build/Debug/conanrun.env",
+    "build": {
+      "command": "sh",
+      "args": [
+        "-c",
+        "{ test -f build/Debug/generators/conan_toolchain.cmake || { conan install . --build=missing -s build_type=Release -s \"&:build_type=Debug\" -s \"gdal/*:compiler.cppstd=gnu20\" -s \"arrow/*:compiler.cppstd=gnu20\" && ( . build/Debug/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Debug/conanrun.env; }; } && { test -f build/Debug/CMakeCache.txt || cmake --preset conan-debug; } && cmake --build --preset conan-debug --target drawspeedtest && ( . build/Debug/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Debug/conanrun.env"
+      ],
+      "cwd": "$ZED_WORKTREE_ROOT"
+    }
+  }
+]

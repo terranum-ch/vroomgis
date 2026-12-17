@@ -1,0 +1,225 @@
+// Zed tasks for vroomGIS (Conan 2 + CMake presets).
+// Run with "task: spawn" (cmd-shift-p) or alt-shift-t.
+//
+// The build tasks run "conan install" when the build folder does not exist yet
+// and "cmake --preset" when it is not configured, then build the targets.
+// Debug builds compile vroomGIS in Debug and use the Release binaries of the
+// dependencies from ConanCenter. Debugging: see .zed/debug.json.
+[
+  // ---------- Conan install (also writes build/<type>/conanrun.env for the debugger) ----------
+  {
+    "label": "Conan install (Release)",
+    "command": "conan install . --build=missing -s build_type=Release -s \"gdal/*:compiler.cppstd=gnu20\" -s \"arrow/*:compiler.cppstd=gnu20\" && ( . build/Release/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Release/conanrun.env",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "save": "all"
+  },
+  {
+    "label": "Conan install (Debug)",
+    "command": "conan install . --build=missing -s build_type=Release -s \"&:build_type=Debug\" -s \"gdal/*:compiler.cppstd=gnu20\" -s \"arrow/*:compiler.cppstd=gnu20\" && ( . build/Debug/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Debug/conanrun.env",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "save": "all"
+  },
+
+  // ---------- Build (runs Conan install and CMake configure if needed) ----------
+  {
+    "label": "Build all (Release)",
+    "command": "{ test -f build/Release/generators/conan_toolchain.cmake || { conan install . --build=missing -s build_type=Release -s \"gdal/*:compiler.cppstd=gnu20\" -s \"arrow/*:compiler.cppstd=gnu20\" && ( . build/Release/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Release/conanrun.env; }; } && { test -f build/Release/CMakeCache.txt || cmake --preset conan-release; } && cmake --build --preset conan-release",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "save": "all"
+  },
+  {
+    "label": "Build all (Debug)",
+    "command": "{ test -f build/Debug/generators/conan_toolchain.cmake || { conan install . --build=missing -s build_type=Release -s \"&:build_type=Debug\" -s \"gdal/*:compiler.cppstd=gnu20\" -s \"arrow/*:compiler.cppstd=gnu20\" && ( . build/Debug/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Debug/conanrun.env; }; } && { test -f build/Debug/CMakeCache.txt || cmake --preset conan-debug; } && cmake --build --preset conan-debug",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "save": "all"
+  },
+  {
+    "label": "Build vroomLoader (Release)",
+    "command": "{ test -f build/Release/generators/conan_toolchain.cmake || { conan install . --build=missing -s build_type=Release -s \"gdal/*:compiler.cppstd=gnu20\" -s \"arrow/*:compiler.cppstd=gnu20\" && ( . build/Release/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Release/conanrun.env; }; } && { test -f build/Release/CMakeCache.txt || cmake --preset conan-release; } && cmake --build --preset conan-release --target vroomLoader",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "save": "all"
+  },
+  {
+    "label": "Build vroomDrawer (Release)",
+    "command": "{ test -f build/Release/generators/conan_toolchain.cmake || { conan install . --build=missing -s build_type=Release -s \"gdal/*:compiler.cppstd=gnu20\" -s \"arrow/*:compiler.cppstd=gnu20\" && ( . build/Release/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Release/conanrun.env; }; } && { test -f build/Release/CMakeCache.txt || cmake --preset conan-release; } && cmake --build --preset conan-release --target vroomDrawer",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "save": "all"
+  },
+  {
+    "label": "Build vroomTwin (Release)",
+    "command": "{ test -f build/Release/generators/conan_toolchain.cmake || { conan install . --build=missing -s build_type=Release -s \"gdal/*:compiler.cppstd=gnu20\" -s \"arrow/*:compiler.cppstd=gnu20\" && ( . build/Release/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Release/conanrun.env; }; } && { test -f build/Release/CMakeCache.txt || cmake --preset conan-release; } && cmake --build --preset conan-release --target vroomTwin",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "save": "all"
+  },
+  {
+    "label": "Build vroomLoader (Debug)",
+    "command": "{ test -f build/Debug/generators/conan_toolchain.cmake || { conan install . --build=missing -s build_type=Release -s \"&:build_type=Debug\" -s \"gdal/*:compiler.cppstd=gnu20\" -s \"arrow/*:compiler.cppstd=gnu20\" && ( . build/Debug/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Debug/conanrun.env; }; } && { test -f build/Debug/CMakeCache.txt || cmake --preset conan-debug; } && cmake --build --preset conan-debug --target vroomLoader",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "save": "all"
+  },
+  {
+    "label": "Build vroomDrawer (Debug)",
+    "command": "{ test -f build/Debug/generators/conan_toolchain.cmake || { conan install . --build=missing -s build_type=Release -s \"&:build_type=Debug\" -s \"gdal/*:compiler.cppstd=gnu20\" -s \"arrow/*:compiler.cppstd=gnu20\" && ( . build/Debug/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Debug/conanrun.env; }; } && { test -f build/Debug/CMakeCache.txt || cmake --preset conan-debug; } && cmake --build --preset conan-debug --target vroomDrawer",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "save": "all"
+  },
+  {
+    "label": "Build vroomTwin (Debug)",
+    "command": "{ test -f build/Debug/generators/conan_toolchain.cmake || { conan install . --build=missing -s build_type=Release -s \"&:build_type=Debug\" -s \"gdal/*:compiler.cppstd=gnu20\" -s \"arrow/*:compiler.cppstd=gnu20\" && ( . build/Debug/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Debug/conanrun.env; }; } && { test -f build/Debug/CMakeCache.txt || cmake --preset conan-debug; } && cmake --build --preset conan-debug --target vroomTwin",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "save": "all"
+  },
+
+  // ---------- Run applications (build first, with the Conan runtime environment) ----------
+  {
+    "label": "Run vroomLoader (Release)",
+    "command": "{ test -f build/Release/generators/conan_toolchain.cmake || { conan install . --build=missing -s build_type=Release -s \"gdal/*:compiler.cppstd=gnu20\" -s \"arrow/*:compiler.cppstd=gnu20\" && ( . build/Release/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Release/conanrun.env; }; } && { test -f build/Release/CMakeCache.txt || cmake --preset conan-release; } && cmake --build --preset conan-release --target vroomLoader && . build/Release/generators/conanrun.sh && if [ -d build/Release/app/vroomloader/vroomLoader.app ]; then build/Release/app/vroomloader/vroomLoader.app/Contents/MacOS/vroomLoader; else build/Release/app/vroomloader/vroomLoader; fi",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "save": "all"
+  },
+  {
+    "label": "Run vroomDrawer (Release)",
+    "command": "{ test -f build/Release/generators/conan_toolchain.cmake || { conan install . --build=missing -s build_type=Release -s \"gdal/*:compiler.cppstd=gnu20\" -s \"arrow/*:compiler.cppstd=gnu20\" && ( . build/Release/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Release/conanrun.env; }; } && { test -f build/Release/CMakeCache.txt || cmake --preset conan-release; } && cmake --build --preset conan-release --target vroomDrawer && . build/Release/generators/conanrun.sh && if [ -d build/Release/app/vroomdrawer/vroomDrawer.app ]; then build/Release/app/vroomdrawer/vroomDrawer.app/Contents/MacOS/vroomDrawer; else build/Release/app/vroomdrawer/vroomDrawer; fi",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "save": "all"
+  },
+  {
+    "label": "Run vroomTwin (Release)",
+    "command": "{ test -f build/Release/generators/conan_toolchain.cmake || { conan install . --build=missing -s build_type=Release -s \"gdal/*:compiler.cppstd=gnu20\" -s \"arrow/*:compiler.cppstd=gnu20\" && ( . build/Release/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Release/conanrun.env; }; } && { test -f build/Release/CMakeCache.txt || cmake --preset conan-release; } && cmake --build --preset conan-release --target vroomTwin && . build/Release/generators/conanrun.sh && if [ -d build/Release/app/vroomtwin/vroomTwin.app ]; then build/Release/app/vroomtwin/vroomTwin.app/Contents/MacOS/vroomTwin; else build/Release/app/vroomtwin/vroomTwin; fi",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "save": "all"
+  },
+  {
+    "label": "Run vroomLoader (Debug)",
+    "command": "{ test -f build/Debug/generators/conan_toolchain.cmake || { conan install . --build=missing -s build_type=Release -s \"&:build_type=Debug\" -s \"gdal/*:compiler.cppstd=gnu20\" -s \"arrow/*:compiler.cppstd=gnu20\" && ( . build/Debug/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Debug/conanrun.env; }; } && { test -f build/Debug/CMakeCache.txt || cmake --preset conan-debug; } && cmake --build --preset conan-debug --target vroomLoader && . build/Debug/generators/conanrun.sh && if [ -d build/Debug/app/vroomloader/vroomLoader.app ]; then build/Debug/app/vroomloader/vroomLoader.app/Contents/MacOS/vroomLoader; else build/Debug/app/vroomloader/vroomLoader; fi",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "save": "all"
+  },
+  {
+    "label": "Run vroomDrawer (Debug)",
+    "command": "{ test -f build/Debug/generators/conan_toolchain.cmake || { conan install . --build=missing -s build_type=Release -s \"&:build_type=Debug\" -s \"gdal/*:compiler.cppstd=gnu20\" -s \"arrow/*:compiler.cppstd=gnu20\" && ( . build/Debug/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Debug/conanrun.env; }; } && { test -f build/Debug/CMakeCache.txt || cmake --preset conan-debug; } && cmake --build --preset conan-debug --target vroomDrawer && . build/Debug/generators/conanrun.sh && if [ -d build/Debug/app/vroomdrawer/vroomDrawer.app ]; then build/Debug/app/vroomdrawer/vroomDrawer.app/Contents/MacOS/vroomDrawer; else build/Debug/app/vroomdrawer/vroomDrawer; fi",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "save": "all"
+  },
+  {
+    "label": "Run vroomTwin (Debug)",
+    "command": "{ test -f build/Debug/generators/conan_toolchain.cmake || { conan install . --build=missing -s build_type=Release -s \"&:build_type=Debug\" -s \"gdal/*:compiler.cppstd=gnu20\" -s \"arrow/*:compiler.cppstd=gnu20\" && ( . build/Debug/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Debug/conanrun.env; }; } && { test -f build/Debug/CMakeCache.txt || cmake --preset conan-debug; } && cmake --build --preset conan-debug --target vroomTwin && . build/Debug/generators/conanrun.sh && if [ -d build/Debug/app/vroomtwin/vroomTwin.app ]; then build/Debug/app/vroomtwin/vroomTwin.app/Contents/MacOS/vroomTwin; else build/Debug/app/vroomtwin/vroomTwin; fi",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "save": "all"
+  },
+
+  // ---------- Tests ----------
+  {
+    "label": "Build Unittest (Release)",
+    "command": "{ test -f build/Release/generators/conan_toolchain.cmake || { conan install . --build=missing -s build_type=Release -s \"gdal/*:compiler.cppstd=gnu20\" -s \"arrow/*:compiler.cppstd=gnu20\" && ( . build/Release/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Release/conanrun.env; }; } && { test -f build/Release/CMakeCache.txt || cmake --preset conan-release; } && cmake --build --preset conan-release --target Unittest",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "save": "all"
+  },
+  {
+    "label": "Run tests (Release)",
+    "command": "{ test -f build/Release/generators/conan_toolchain.cmake || { conan install . --build=missing -s build_type=Release -s \"gdal/*:compiler.cppstd=gnu20\" -s \"arrow/*:compiler.cppstd=gnu20\" && ( . build/Release/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Release/conanrun.env; }; } && { test -f build/Release/CMakeCache.txt || cmake --preset conan-release; } && cmake --build --preset conan-release --target Unittest && ctest --preset conan-release --output-on-failure",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "save": "all"
+  },
+  {
+    "label": "Build Unittest (Debug)",
+    "command": "{ test -f build/Debug/generators/conan_toolchain.cmake || { conan install . --build=missing -s build_type=Release -s \"&:build_type=Debug\" -s \"gdal/*:compiler.cppstd=gnu20\" -s \"arrow/*:compiler.cppstd=gnu20\" && ( . build/Debug/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Debug/conanrun.env; }; } && { test -f build/Debug/CMakeCache.txt || cmake --preset conan-debug; } && cmake --build --preset conan-debug --target Unittest",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "save": "all"
+  },
+  {
+    "label": "Run tests (Debug)",
+    "command": "{ test -f build/Debug/generators/conan_toolchain.cmake || { conan install . --build=missing -s build_type=Release -s \"&:build_type=Debug\" -s \"gdal/*:compiler.cppstd=gnu20\" -s \"arrow/*:compiler.cppstd=gnu20\" && ( . build/Debug/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Debug/conanrun.env; }; } && { test -f build/Debug/CMakeCache.txt || cmake --preset conan-debug; } && cmake --build --preset conan-debug --target Unittest && ctest --preset conan-debug --output-on-failure",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "save": "all"
+  },
+  {
+    "label": "Run tests matching… (Release)",
+    "command": "{ test -f build/Release/generators/conan_toolchain.cmake || { conan install . --build=missing -s build_type=Release -s \"gdal/*:compiler.cppstd=gnu20\" -s \"arrow/*:compiler.cppstd=gnu20\" && ( . build/Release/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Release/conanrun.env; }; } && { test -f build/Release/CMakeCache.txt || cmake --preset conan-release; } && cmake --build --preset conan-release --target Unittest && ctest --preset conan-release --output-on-failure -R \"$ZED_SELECTED_TEXT\"",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "save": "all"
+  },
+  {
+    "label": "Build drawspeedtest (Release)",
+    "command": "{ test -f build/Release/generators/conan_toolchain.cmake || { conan install . --build=missing -s build_type=Release -s \"gdal/*:compiler.cppstd=gnu20\" -s \"arrow/*:compiler.cppstd=gnu20\" && ( . build/Release/generators/conanrun.sh && env ) | grep -E '^(GDAL_DATA|PROJ_DATA|OPENSSL_MODULES)=' > build/Release/conanrun.env; }; } && { test -f build/Release/CMakeCache.txt || cmake --preset conan-release; } && cmake --build --preset conan-release --target drawspeedtest",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "save": "all"
+  },
+
+  // ---------- Clean ----------
+  {
+    "label": "Clean build directory",
+    "command": "rm -rf build CMakeUserPresets.json",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "save": "none"
+  }
+]
