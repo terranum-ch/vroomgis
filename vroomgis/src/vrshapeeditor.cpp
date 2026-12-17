@@ -183,15 +183,21 @@ vrShapeEditorPolygon::~vrShapeEditorPolygon() {}
 
 OGRGeometry* vrShapeEditorPolygon::GetGeometryRef() {
     wxASSERT(m_geometry);
-    OGRLinearRing* myRing = (OGRLinearRing*)m_geometry;
-    if (myRing->getNumPoints() < 3) {
-        wxLogError(_("Only %d vertex, unable to create polygon"), myRing->getNumPoints());
+    // m_geometry is an OGRLineString (created by vrShapeEditorLine). It cannot simply be
+    // cast to OGRLinearRing: recent GDAL versions check the real type in addRing() and
+    // refuse it ("Wrong curve type. Expected LINEARRING."). Copy the points into a real ring.
+    OGRLineString* myLine = static_cast<OGRLineString*>(m_geometry);
+    if (myLine->getNumPoints() < 3) {
+        wxLogError(_("Only %d vertex, unable to create polygon"), myLine->getNumPoints());
         return nullptr;
     }
 
+    OGRLinearRing myRing;
+    myRing.addSubLineString(myLine);
+
     OGRGeometry* myGeom = OGRGeometryFactory::createGeometry(wkbPolygon);
     OGRPolygon* myPolygonGeom = (OGRPolygon*)myGeom;
-    myPolygonGeom->addRing(myRing);
+    myPolygonGeom->addRing(&myRing);
     myPolygonGeom->closeRings();
     OGRGeometryFactory::destroyGeometry(m_geometry);
     m_geometry = nullptr;
