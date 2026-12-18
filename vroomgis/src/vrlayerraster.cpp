@@ -258,7 +258,7 @@ bool vrLayerRasterGDAL::_GetRasterData(unsigned char** imgdata, const wxSize& ou
                 myDataType = band->GetRasterDataType();
 
                 // getting monoband image
-                myScanSize = GDALGetDataTypeSize(myDataType) / 8;
+                myScanSize = GDALGetDataTypeSizeBytes(myDataType);
                 myScanData = CPLMalloc(myScanSize * outimgpxsize.GetWidth() * outimgpxsize.GetHeight());
                 wxASSERT(myScanData);
                 if (band->RasterIO(GF_Read, readimgpxinfo.GetX(), readimgpxinfo.GetY(), readimgpxinfo.GetWidth(),
@@ -408,7 +408,7 @@ bool vrLayerRasterGDAL::_GetRasterNoData(unsigned char** imgdata, const wxSize& 
     GDALDataType myDataType;
     int myScanSize = 0;
     myDataType = band->GetRasterDataType();
-    myScanSize = GDALGetDataTypeSize(myDataType) / 8;
+    myScanSize = GDALGetDataTypeSizeBytes(myDataType);
     *imgdata = (unsigned char*)malloc(myScanSize * outimgpxsize.GetWidth() * outimgpxsize.GetHeight());
     if (*imgdata == nullptr) {
         wxLogError("Alpha Image creation failed, out of memory");
@@ -854,7 +854,7 @@ bool vrLayerRasterGDAL::GetPixelValue(double coordx, double coordy, wxArrayDoubl
     // get data for all bands
     wxASSERT(m_dataset);
     int myRasterCount = m_dataset->GetRasterCount();
-    void* pData = CPLMalloc((GDALGetDataTypeSize(GDT_Float32) / 8) * myRasterCount);
+    void* pData = CPLMalloc(GDALGetDataTypeSizeBytes(GDT_Float32) * myRasterCount);
 
     if (m_dataset->RasterIO(GF_Read, pxcoordx, pxcoordy, 1, 1, pData, 1, 1, GDT_Float32, myRasterCount, nullptr, 0, 0,
                             0) != CE_None) {

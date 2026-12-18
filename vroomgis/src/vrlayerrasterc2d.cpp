@@ -46,7 +46,7 @@ bool vrLayerRasterC2D::_GetRasterData(unsigned char** imgdata, const wxSize& out
 
     // read band 2 (slope)
     GDALRasterBand* band = m_dataset->GetRasterBand(2);
-    int myDataSize = GDALGetDataTypeSize(GDT_Float32) / 8;
+    int myDataSize = GDALGetDataTypeSizeBytes(GDT_Float32);
     void* mySlopeData = CPLMalloc(myDataSize * outimgpxsize.GetWidth() * outimgpxsize.GetHeight());
     if (band->RasterIO(GF_Read, readimgpxinfo.GetX(), readimgpxinfo.GetY(), readimgpxinfo.GetWidth(),
                        readimgpxinfo.GetHeight(), mySlopeData, outimgpxsize.GetWidth(), outimgpxsize.GetHeight(),
