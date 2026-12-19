@@ -19,6 +19,8 @@
 
 #include <wx/rawbmp.h>
 
+#include <cmath>
+
 #include "vrrender.h"  // for symbology;
 
 vrLayerRaster::vrLayerRaster() {
@@ -45,6 +47,7 @@ bool vrLayerRasterGDAL::_Close() {
     m_oneBandMin = 0;
     m_oneBandMax = 0;
     m_oneBandNoData = 0;
+    m_oneBandHasNoData = false;
 
     if (m_dataset == nullptr) {
         return false;
@@ -283,7 +286,7 @@ bool vrLayerRasterGDAL::_GetRasterData(unsigned char** imgdata, const wxSize& ou
                     // set nodata values to white!
                     // TODO: take nodata into account
                     int myGrayValInt = 255;
-                    if (!wxIsSameDouble(myGrayValDouble, m_oneBandNoData)) {
+                    if (!m_oneBandHasNoData || !wxIsSameDouble(myGrayValDouble, m_oneBandNoData)) {
                         myGrayValInt = static_cast<int>((myGrayValDouble - m_oneBandMin) * (255 / myRange));
                     }
 
@@ -476,13 +479,14 @@ bool vrLayerRasterGDAL::_ComputeStat() {
     m_oneBandMin = 0;
     m_oneBandMax = 0;
     m_oneBandNoData = 0;
+    m_oneBandHasNoData = false;
 
     GDALRasterBand* myRasterBand = m_dataset->GetRasterBand(1);
     m_oneBandMin = myRasterBand->GetMinimum(&bResultMin);
     m_oneBandMax = myRasterBand->GetMaximum(&bResultMax);
     m_oneBandNoData = myRasterBand->GetNoDataValue(&bResultNoData);
-
-    if (bResultNoData == 0) {
+    m_oneBandHasNoData = bResultNoData != 0;
+    if (!m_oneBandHasNoData) {
         m_oneBandNoData = 0;
     }
 
@@ -604,6 +608,7 @@ vrLayerRasterGDAL::vrLayerRasterGDAL() {
     m_oneBandMin = 0;
     m_oneBandMax = 0;
     m_oneBandNoData = 0;
+    m_oneBandHasNoData = false;
 }
 
 vrLayerRasterGDAL::~vrLayerRasterGDAL() {
@@ -844,15 +849,20 @@ bool vrLayerRasterGDAL::GetPixelValue(double coordx, double coordy, wxArrayDoubl
         return false;
     }
 
-    // convert real coord to pixel coord
-    double myMin = wxMin(m_imgExtent.m_y, m_imgExtent.m_y + m_imgExtent.m_height);
-    int pxcoordx = wxRound((coordx - m_imgExtent.m_x) / fabs(m_imgExtent.m_width / m_imgPxSize.x));
-    int pxcoordy = wxRound((coordy - myMin) / fabs(m_imgExtent.m_height / m_imgPxSize.y));
-    // invert y axis
-    pxcoordy = m_imgPxSize.y - pxcoordy;
+    // convert real coord to pixel coord: the pixel containing the point. Truncated, not rounded: a point in the
+    // right (or lower) half of a pixel belongs to that pixel, not to the next one.
+    wxASSERT(m_dataset);
+    double myGeoTransform[6];
+    if (m_dataset->GetGeoTransform(myGeoTransform) != CE_None || myGeoTransform[1] == 0 || myGeoTransform[5] == 0) {
+        return false;
+    }
+    int pxcoordx = static_cast<int>(std::floor((coordx - myGeoTransform[0]) / myGeoTransform[1]));
+    int pxcoordy = static_cast<int>(std::floor((coordy - myGeoTransform[3]) / myGeoTransform[5]));
+    // the right and bottom edges of the extent belong to the last column / row
+    pxcoordx = wxMax(0, wxMin(pxcoordx, m_dataset->GetRasterXSize() - 1));
+    pxcoordy = wxMax(0, wxMin(pxcoordy, m_dataset->GetRasterYSize() - 1));
 
     // get data for all bands
-    wxASSERT(m_dataset);
     int myRasterCount = m_dataset->GetRasterCount();
     void* pData = CPLMalloc(GDALGetDataTypeSizeBytes(GDT_Float32) * myRasterCount);
 
@@ -868,11 +878,18 @@ bool vrLayerRasterGDAL::GetPixelValue(double coordx, double coordy, wxArrayDoubl
     double myVal;
     for (int i = 0; i < myRasterCount; i++) {
         myVal = _ReadGDALValueToDouble(pData, GDT_Float32, i);
-        if (wxIsSameDouble(myVal, m_oneBandNoData)) {
-            // wxLogMessage("Reading no data !");
-            CPLFree(pData);
-            values.Clear();
-            return false;
+        // NoData of this band, if any (a value of 0 is valid when the band has no NoData)
+        int myHasNoData = 0;
+        double myNoData = m_dataset->GetRasterBand(i + 1)->GetNoDataValue(&myHasNoData);
+        if (myHasNoData != 0) {
+            // compared as read (GDT_Float32)
+            bool myIsNoData = std::isnan(myNoData) ? std::isnan(myVal)
+                                                    : wxIsSameDouble(myVal, static_cast<float>(myNoData));
+            if (myIsNoData) {
+                CPLFree(pData);
+                values.Clear();
+                return false;
+            }
         }
         values.Add(myVal);
     }
