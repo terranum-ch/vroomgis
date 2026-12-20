@@ -39,10 +39,6 @@ class ViewerTOCTree : public ::testing::Test {
     vrRenderer* m_renderers[3] = {nullptr, nullptr, nullptr};
 
     void SetUp() override {
-#ifdef __WXGTK__
-        // the test program doesn't initialise GTK (see test_setup.cpp): no window can be created
-        GTEST_SKIP() << "Needs a GUI toolkit initialised";
-#endif
         GDALAllRegister();
         CreateShapefile(wxFileName(GetTestOutputDir() + "/toc_a", "dup.shp"));
         CreateShapefile(wxFileName(GetTestOutputDir() + "/toc_b", "dup.shp"));
@@ -208,9 +204,6 @@ TEST_F(ViewerTOCTree, DragGroupIntoItsContent) {
 // The display and the TOC control are child windows: they may be destroyed with their parent before the layer
 // manager (which used to delete them a second time).
 TEST(ViewerTeardown, ParentWindowDestroyedFirst) {
-#ifdef __WXGTK__
-    GTEST_SKIP() << "Needs a GUI toolkit initialised";
-#endif
     wxFrame* myFrame = new wxFrame(nullptr, wxID_ANY, "teardown");
     vrViewerDisplay* myDisplay = new vrViewerDisplay(myFrame);
     vrViewerTOCTree* myToc = new vrViewerTOCTree(myFrame, wxID_ANY);

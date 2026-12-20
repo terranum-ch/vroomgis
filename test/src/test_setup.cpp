@@ -16,29 +16,20 @@
  ***************************************************************************/
 
 #include <gtest/gtest.h>
-// #ifdef __LINUX__
-//         #include <gtk/gtk.h>
-// #endif
+
 #include "vrlayer.h"
 
+// main.cpp starts a GUI application (wxEntryStart): don't initialise wxWidgets again here, a wxInitializer
+// would tear the library down when it goes out of scope.
 class Setup : public ::testing::Test {
   protected:
     void SetUp() override {
-        wxApp::CheckBuildOptions(WX_BUILD_OPTIONS_SIGNATURE, "program");
-        wxInitializer initializer;
-        if (!initializer) {
-            fprintf(stderr, "Failed to initialize the wxWidgets library, aborting.");
-            ASSERT_TRUE("Unable to init the wxWigets library");
-        }
-
-// #ifdef __LINUX__
-//          EXPECT_TRUE(gtk_init_check(nullptr, nullptr));
-// #endif
+        ASSERT_TRUE(wxApp::CheckBuildOptions(WX_BUILD_OPTIONS_SIGNATURE, "program"));
+        ASSERT_TRUE(wxTheApp != nullptr);
+        ASSERT_TRUE(wxTheApp->IsGUI());
     }
 };
 
 TEST_F(Setup, LogIsWorking) {
-    // setting output to the std err (otherwise log into windows)
-    wxLog::SetActiveTarget(new wxLogStderr());
     wxLogMessage("Setup file processed ");
-};
+}

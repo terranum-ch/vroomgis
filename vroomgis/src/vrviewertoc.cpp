@@ -1094,8 +1094,7 @@ int vrViewerTOCTree::GetSelection() {
 }
 
 wxControl* vrViewerTOCTree::GetControl() {
-    wxASSERT(m_tree);
-    return m_tree;
+    return m_tree;  // nullptr once the parent window destroyed the control
 }
 
 bool vrViewerTOCTree::AddGroup(const wxString& name) {

@@ -60,7 +60,7 @@ jobs:
         cmake --build --preset conan-release
 
     - name: Run tests
-      run: xvfb-run -a ctest --preset conan-release --output-on-failure -E "RubberBand.*|Label.*"
+      run: xvfb-run -a ctest --preset conan-release --output-on-failure
 
     # remove temporary build and source folders before the cache is saved
     - name: Clean Conan cache
