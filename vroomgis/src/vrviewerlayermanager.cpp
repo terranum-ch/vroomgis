@@ -353,8 +353,10 @@ int vrViewerLayerManager::GetSelectionCount(int* sellayers) {
 }
 
 vrRenderer* vrViewerLayerManager::GetRenderer(const unsigned int& index) {
-    // check index into limits
-    if (index > m_renderers.GetCount() - 1) {
+    // check index into limits. Don't use "index > GetCount() - 1": GetCount() is unsigned and the subtraction wraps
+    // around when the array is empty. A negative index (e.g. wxNOT_FOUND) is converted to a huge unsigned value and
+    // is rejected here too.
+    if (index >= m_renderers.GetCount()) {
         wxLogError("Trying to Get Renderer out of bounds");
         return nullptr;
     }

@@ -125,7 +125,11 @@ bool vrViewerTOC::SetColorPen(int itemindex) {
     }
 
     wxASSERT(GetViewerLayerManager());
-    vrRenderVector* myRenderVector = (vrRenderVector*)GetViewerLayerManager()->GetRenderer(itemindex)->GetRender();
+    vrRenderer* myRenderer = GetViewerLayerManager()->GetRenderer(itemindex);
+    if (myRenderer == nullptr) {
+        return false;
+    }
+    vrRenderVector* myRenderVector = (vrRenderVector*)myRenderer->GetRender();
     wxASSERT(myRenderVector);
     wxColourData myActualCol;
     myActualCol.SetColour(myRenderVector->GetColorPen());
@@ -144,7 +148,11 @@ bool vrViewerTOC::SetWidth(int itemindex) {
         return false;
     }
     wxASSERT(GetViewerLayerManager());
-    vrRender* myRender = GetViewerLayerManager()->GetRenderer(itemindex)->GetRender();
+    vrRenderer* myRenderer = GetViewerLayerManager()->GetRenderer(itemindex);
+    if (myRenderer == nullptr) {
+        return false;
+    }
+    vrRender* myRender = myRenderer->GetRender();
     wxASSERT(myRender);
     int mySize;
     if (myRender->GetType() == vrRENDER_VECTOR) {
@@ -186,7 +194,11 @@ bool vrViewerTOC::SetBrushStyle(int itemindex, int menuid) {
     }
     wxASSERT(GetViewerLayerManager());
 
-    vrRenderVector* myRenderVector = (vrRenderVector*)GetViewerLayerManager()->GetRenderer(itemindex)->GetRender();
+    vrRenderer* myRenderer = GetViewerLayerManager()->GetRenderer(itemindex);
+    if (myRenderer == nullptr) {
+        return false;
+    }
+    vrRenderVector* myRenderVector = (vrRenderVector*)myRenderer->GetRender();
     wxASSERT(myRenderVector);
 
     // displaying colour dialog
@@ -223,7 +235,11 @@ bool vrViewerTOC::SetColorBrush(int itemindex) {
         return false;
     }
     wxASSERT(GetViewerLayerManager());
-    vrRenderVector* myRenderVector = (vrRenderVector*)GetViewerLayerManager()->GetRenderer(itemindex)->GetRender();
+    vrRenderer* myRenderer = GetViewerLayerManager()->GetRenderer(itemindex);
+    if (myRenderer == nullptr) {
+        return false;
+    }
+    vrRenderVector* myRenderVector = (vrRenderVector*)myRenderer->GetRender();
     wxASSERT(myRenderVector);
 
     // displaying colour dialog
@@ -360,7 +376,11 @@ void vrViewerTOCList::OnSetTransparency(wxCommandEvent& event) {
     wxASSERT(mySelItem != wxNOT_FOUND);
     wxASSERT(GetViewerLayerManager());
 
-    vrRender* myRender = GetViewerLayerManager()->GetRenderer(mySelItem)->GetRender();
+    vrRenderer* myRenderer = GetViewerLayerManager()->GetRenderer(mySelItem);
+    if (myRenderer == nullptr) {
+        return;
+    }
+    vrRender* myRender = myRenderer->GetRender();
     wxASSERT(myRender);
 
     wxNumberEntryDialog myNumDlg(GetControl(),
@@ -656,7 +676,10 @@ void vrViewerTOCTree::_SetVisible(wxTreeItemId item, bool visible) {
     if (myData->m_itemType == vrTREEDATA_TYPE_LAYER) {
         int myItemIndex = _TreeToIndex(item, vrTREEDATA_TYPE_LAYER);
         wxASSERT(myItemIndex != wxNOT_FOUND);
-        GetViewerLayerManager()->GetRenderer(myItemIndex)->SetVisible(visible);
+        vrRenderer* myRenderer = GetViewerLayerManager()->GetRenderer(myItemIndex);
+        if (myRenderer != nullptr) {
+            myRenderer->SetVisible(visible);
+        }
     }
 }
 
@@ -805,7 +828,11 @@ void vrViewerTOCTree::OnSetTransparency(wxCommandEvent& event) {
     } else {
         int myLayerUniqueIndex = _TreeToIndex(myListIds.Item(0), vrTREEDATA_TYPE_LAYER);
         wxASSERT(myLayerUniqueIndex != wxNOT_FOUND);
-        vrRender* myRender = GetViewerLayerManager()->GetRenderer(myLayerUniqueIndex)->GetRender();
+        vrRenderer* myRenderer = GetViewerLayerManager()->GetRenderer(myLayerUniqueIndex);
+        if (myRenderer == nullptr) {
+            return;
+        }
+        vrRender* myRender = myRenderer->GetRender();
         wxASSERT(myRender);
         myActualTransparancy = myRender->GetTransparency();
     }

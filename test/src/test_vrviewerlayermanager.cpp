@@ -92,6 +92,18 @@ TEST_F(ViewerLayerManager, GetRenderer) {
     // trying to get out bounds renderer
     myRenderer = m_ViewManager->GetRenderer(12);
     EXPECT_TRUE(myRenderer == nullptr);
+
+    // first index past the end, and wxNOT_FOUND (as returned by an empty selection)
+    EXPECT_TRUE(m_ViewManager->GetRenderer(1) == nullptr);
+    EXPECT_TRUE(m_ViewManager->GetRenderer(wxNOT_FOUND) == nullptr);
+}
+
+TEST_F(ViewerLayerManager, GetRendererEmpty) {
+    // no renderer: every index is out of bounds (GetCount() - 1 used to wrap around)
+    EXPECT_EQ(m_ViewManager->GetCount(), 0);
+    EXPECT_TRUE(m_ViewManager->GetRenderer(0) == nullptr);
+    EXPECT_TRUE(m_ViewManager->GetRenderer(1) == nullptr);
+    EXPECT_TRUE(m_ViewManager->GetRenderer(wxNOT_FOUND) == nullptr);
 }
 
 TEST_F(ViewerLayerManager, Remove) {
