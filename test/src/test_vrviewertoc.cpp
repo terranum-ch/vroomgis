@@ -43,9 +43,9 @@ class ViewerTOCTree : public ::testing::Test {
         GTEST_SKIP() << "Needs a GUI toolkit initialised";
 #endif
         GDALAllRegister();
-        CreateShapefile(wxFileName(g_TestPathOutput + "/toc_a", "dup.shp"));
-        CreateShapefile(wxFileName(g_TestPathOutput + "/toc_b", "dup.shp"));
-        CreateShapefile(wxFileName(g_TestPathOutput + "/toc_a", "other.shp"));
+        CreateShapefile(wxFileName(GetTestOutputDir() + "/toc_a", "dup.shp"));
+        CreateShapefile(wxFileName(GetTestOutputDir() + "/toc_b", "dup.shp"));
+        CreateShapefile(wxFileName(GetTestOutputDir() + "/toc_a", "other.shp"));
 
         m_frame = new wxFrame(nullptr, wxID_ANY, "TOC test");
         m_toc = new vrViewerTOCTree(m_frame, wxID_ANY);

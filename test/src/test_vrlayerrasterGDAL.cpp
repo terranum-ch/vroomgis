@@ -126,7 +126,7 @@ class PixelValueGDAL : public ::testing::Test {
     void SetUp() override {
         GDALAllRegister();
         wxFileName::Mkdir(g_TestPathOutput, wxS_DIR_DEFAULT, wxPATH_MKDIR_FULL);
-        m_fileName = wxFileName(g_TestPathOutput, "pixelvalue.tif");
+        m_fileName = wxFileName(GetTestOutputDir(), "pixelvalue.tif");
     }
     void TearDown() override {
         GDALDriver* myDriver = GetGDALDriverManager()->GetDriverByName("GTiff");
@@ -240,7 +240,7 @@ class RasterDrawGDAL : public ::testing::Test {
     // value(band, col, row) gives the pixel values. Returns the file name.
     wxFileName CreateTiff(const wxString& name, int bands, std::function<GByte(int, int, int)> value,
                           char** options = nullptr) {
-        wxFileName myFileName(g_TestPathOutput, name);
+        wxFileName myFileName(GetTestOutputDir(), name);
         GDALDriver* myDriver = GetGDALDriverManager()->GetDriverByName("GTiff");
         GDALDataset* myDataset =
             myDriver->Create(myFileName.GetFullPath().mb_str(wxConvUTF8), 10, 5, bands, GDT_Byte, options);
@@ -322,7 +322,7 @@ TEST_F(RasterDrawGDAL, PaletteIndexOutsideColourTable) {
     });
 
     // a VRT keeps the colour table as is (a GeoTIFF would extend it to 256 entries)
-    wxFileName myVrt(g_TestPathOutput, "palette.vrt");
+    wxFileName myVrt(GetTestOutputDir(), "palette.vrt");
     GDALDataset* mySource = (GDALDataset*)GDALOpen(myTiff.GetFullPath().mb_str(wxConvUTF8), GA_ReadOnly);
     ASSERT_TRUE(mySource != nullptr);
     GDALDataset* myVrtDataset = GetGDALDriverManager()->GetDriverByName("VRT")->CreateCopy(
@@ -408,7 +408,7 @@ TEST_F(RasterDrawGDAL, ThreadedDrawIsTransparentOutsideRaster) {
 }
 
 TEST_F(RasterDrawGDAL, PixelSizeWithoutGeoTransform) {
-    wxFileName myFileName(g_TestPathOutput, "nogeotransform.tif");
+    wxFileName myFileName(GetTestOutputDir(), "nogeotransform.tif");
     GDALDataset* myDataset = GetGDALDriverManager()->GetDriverByName("GTiff")->Create(myFileName.GetFullPath().mb_str(wxConvUTF8), 4, 4,
                                                                    1, GDT_Byte, nullptr);
     ASSERT_TRUE(myDataset != nullptr);

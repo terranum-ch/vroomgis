@@ -75,7 +75,7 @@ class RendererC2P : public ::testing::Test {
     void SetUp() override {
         GDALAllRegister();
         wxFileName::Mkdir(g_TestPathOutput, wxS_DIR_DEFAULT, wxPATH_MKDIR_FULL);
-        m_fileName = wxFileName(g_TestPathOutput, "renderer_layers.c2p");
+        m_fileName = wxFileName(GetTestOutputDir(), "renderer_layers.c2p");
         if (m_fileName.Exists()) {
             wxRemoveFile(m_fileName.GetFullPath());
         }
@@ -108,7 +108,7 @@ class RendererC2P : public ::testing::Test {
 
     // file name with the layer number in the extension, as expected by vrLayerVectorC2P::Open
     wxFileName LayerFileName(int layerindex) {
-        return wxFileName(g_TestPathOutput, wxString::Format("renderer_layers.c2p %d", layerindex));
+        return wxFileName(m_fileName.GetPath(), wxString::Format("renderer_layers.c2p %d", layerindex));
     }
 };
 

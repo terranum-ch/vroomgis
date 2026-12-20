@@ -23,6 +23,8 @@
 #ifndef _TEST_PARAM_H_
 #define _TEST_PARAM_H_
 
+#include <gtest/gtest.h>
+#include <wx/filename.h>
 #include <wx/wxprec.h>
 
 #ifndef WX_PRECOMP
@@ -42,6 +44,19 @@
 
 static const wxString g_TestPath = UNIT_TESTING_PATH;
 static const wxString g_TestPathOutput = UNIT_TESTING_PATH_OUTPUT;
+
+// Output directory of the running test (<output>/<Suite>.<Name>), created if needed. ctest runs each test in its own
+// process, in parallel: tests writing the same file in g_TestPathOutput overwrite or delete each other's files.
+inline wxString GetTestOutputDir() {
+    const ::testing::TestInfo* myInfo = ::testing::UnitTest::GetInstance()->current_test_info();
+    wxString myDir = g_TestPathOutput;
+    if (myInfo != nullptr) {
+        myDir = wxFileName(g_TestPathOutput, wxString::Format("%s.%s", myInfo->test_suite_name(), myInfo->name()))
+                    .GetFullPath();
+    }
+    wxFileName::Mkdir(myDir, wxS_DIR_DEFAULT, wxPATH_MKDIR_FULL);
+    return myDir;
+}
 
 // Input files
 static const wxString g_TestFileMisc = "gpl.txt";

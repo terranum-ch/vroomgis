@@ -131,7 +131,7 @@ TEST_F(LayerVectorOGR, GettingNextGeometry) {
 // Shapefile whose first feature has no geometry, followed by a point at (5, 5)
 TEST_F(LayerVectorOGR, FeatureWithoutGeometry) {
     wxFileName::Mkdir(g_TestPathOutput, wxS_DIR_DEFAULT, wxPATH_MKDIR_FULL);
-    wxFileName myFileName(g_TestPathOutput, "nullgeometry.shp");
+    wxFileName myFileName(GetTestOutputDir(), "nullgeometry.shp");
     GDALDriver* myDriver = GetGDALDriverManager()->GetDriverByName("ESRI Shapefile");
     ASSERT_TRUE(myDriver != nullptr);
     if (myFileName.Exists()) {
@@ -168,7 +168,7 @@ TEST_F(LayerVectorOGR, FeatureWithoutGeometry) {
 // threaded engine: the vector layer image is transparent where nothing is drawn
 TEST_F(LayerVectorOGR, GetDataThread) {
     wxFileName::Mkdir(g_TestPathOutput, wxS_DIR_DEFAULT, wxPATH_MKDIR_FULL);
-    wxFileName myFileName(g_TestPathOutput, "thread_points.shp");
+    wxFileName myFileName(GetTestOutputDir(), "thread_points.shp");
     GDALDriver* myDriver = GetGDALDriverManager()->GetDriverByName("ESRI Shapefile");
     ASSERT_TRUE(myDriver != nullptr);
     if (myFileName.Exists()) {
