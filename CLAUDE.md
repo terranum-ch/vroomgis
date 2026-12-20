@@ -25,7 +25,7 @@ ctest --preset conan-release -R 'vrRealRect.*' --output-on-failure
 ```
 
 - Conan options: `-o build_tests=False` and `-o build_apps=False`. Add `-s build_type=Debug` for a debug build, which uses the `conan-debug` preset.
-- CI (`.github/workflows/linux-build.yml`, Ubuntu 24.04 / gcc 13) runs the whole suite under `xvfb-run`. `test/src/main.cpp` starts a real GUI `wxApp` (`wxEntryStart`): `wxInitialize()` alone leaves GTK uninitialised, and every font/DC/window then crashes. It also turns failed `wxASSERT`s into test failures, since the default handler opens a modal dialog that hangs a headless run.
+- CI (`.github/workflows/linux-build.yml`, Ubuntu 24.04 / gcc 13) runs the whole suite under `xvfb-run`. `test/src/main.cpp` starts a real GUI `wxApp` (`wxEntryStart`): `wxInitialize()` alone leaves GTK uninitialised, and every font/DC/window then crashes. Under wxGTK it first calls `gtk_init_check` itself with retries, because Xvfb on the CI runner sometimes refuses a connection when ctest starts many test processes in parallel. It also turns failed `wxASSERT`s into test failures, since the default handler opens a modal dialog that hangs a headless run.
 - Formatting: `.clang-format` (Google-based, 4-space indent, 120 columns, `Type* p` pointer alignment).
 - `compile_commands.json` at the repo root is a symlink that CMake creates to the last configured build dir.
 

@@ -4,11 +4,13 @@
 #endif
 
 #ifdef __WXGTK__
-#include <X11/Xlib.h>
-
 #include <chrono>
 #include <cstdlib>
 #include <thread>
+
+// from <gtk/gtk.h>, whose include path the test target doesn't have (gboolean is an int)
+extern "C" int gtk_init_check(int* argc, char*** argv);
+extern "C" void gtk_disable_setlocale(void);
 #endif
 
 // A GUI application object: wxInitialize() alone only starts wxBase (a console app), so with wxGTK the
@@ -28,19 +30,23 @@ static void vrTestAssertHandler(const wxString& file, int line, const wxString& 
 }
 
 #ifdef __WXGTK__
-// ctest starts one process per test, in parallel: on a busy CI runner Xvfb sometimes refuses a connection. Wait for
-// the display to accept us before initialising GTK, which would otherwise fail at once.
-static bool vrTestWaitForDisplay() {
-    const char* myDisplayName = std::getenv("DISPLAY");
-    for (int i = 0; i < 10; i++) {
-        Display* myDisplay = XOpenDisplay(nullptr);
-        if (myDisplay != nullptr) {
-            XCloseDisplay(myDisplay);
+// ctest starts one process per test, in parallel, and on a busy CI runner Xvfb sometimes refuses a connection: GTK
+// then fails to initialise. Retry here: once GTK is initialised, the gtk_init_check() wxWidgets calls only reuses the
+// open display.
+static bool vrTestInitGtk(int* argc, char*** argv) {
+    gtk_disable_setlocale();  // as wxWidgets does: the locale is left to wxLocale
+    for (int i = 0; i < 20; i++) {
+        if (gtk_init_check(argc, argv)) {
+            if (i > 0) {
+                fprintf(stderr, "GTK initialised after %d retries\n", i);
+            }
             return true;
         }
-        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+        std::this_thread::sleep_for(std::chrono::milliseconds(250));
     }
-    fprintf(stderr, "Unable to open the X display \"%s\"\n", myDisplayName ? myDisplayName : "(DISPLAY not set)");
+    const char* myDisplayName = std::getenv("DISPLAY");
+    fprintf(stderr, "Unable to initialise GTK on the display \"%s\"\n",
+            myDisplayName ? myDisplayName : "(DISPLAY not set)");
     return false;
 }
 #endif
@@ -54,7 +60,7 @@ int main(int argc, char** argv) {
     }
 
 #ifdef __WXGTK__
-    if (!vrTestWaitForDisplay()) {
+    if (!vrTestInitGtk(&argc, &argv)) {
         return 1;
     }
 #endif
