@@ -16,6 +16,7 @@ set(src_tests
         "src/main.cpp"
         "src/test_setup.cpp"
         "src/test_vrcoordinate.cpp"
+        "src/test_vrdisplaytool.cpp"
         "src/test_vrdriver.cpp"
         "src/test_vrlabel.cpp"
         "src/test_vrlayermanager.cpp"

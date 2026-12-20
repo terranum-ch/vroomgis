@@ -334,15 +334,21 @@ vrDisplayToolPan::vrDisplayToolPan(vrViewerDisplay* display) {
     m_panBitmap = nullptr;
 }
 
-vrDisplayToolPan::~vrDisplayToolPan() {}
+vrDisplayToolPan::~vrDisplayToolPan() {
+    // the tool may be changed during a pan (mouse down without mouse up)
+    wxDELETE(m_panBitmap);
+}
 
 bool vrDisplayToolPan::MouseDown(const wxMouseEvent& event) {
-    wxASSERT(m_point == wxDefaultPosition);
-    m_point = event.GetPosition();
-
-    wxASSERT(m_panBitmap == nullptr);
+    // nothing displayed (no layer, or all layers hidden): there is nothing to pan
     wxBitmap* myDisplayBmpRef = GetDisplay()->GetBitmapRef();
-    wxASSERT(myDisplayBmpRef);
+    if (myDisplayBmpRef == nullptr || !myDisplayBmpRef->IsOk()) {
+        return false;
+    }
+
+    // a previous pan wasn't finished (mouse up lost): drop it
+    wxDELETE(m_panBitmap);
+    m_point = event.GetPosition();
 
     m_panBitmap = new wxBitmap(
         myDisplayBmpRef->GetSubBitmap(wxRect(0, 0, myDisplayBmpRef->GetWidth(), myDisplayBmpRef->GetHeight())));
