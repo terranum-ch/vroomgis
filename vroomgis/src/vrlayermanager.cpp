@@ -104,6 +104,7 @@ bool vrLayerManager::Open(const wxFileName& filename, bool readwrite) {
 
     wxASSERT(myLayer);
     if (!myLayer->Open(filename, readwrite)) {
+        wxDELETE(myLayer);
         return false;
     }
 
@@ -184,7 +185,11 @@ bool vrLayerManager::Erase(const wxFileName& filename) {
         case vrDRIVER_VECTOR_SHP: {
             GDALDriver* poDriver = GetGDALDriverManager()->GetDriverByName(
                 (const char*)myDriverName.mb_str(wxConvUTF8));
-            wxASSERT(poDriver);
+            if (poDriver == nullptr) {
+                wxLogError(_("Unable to delete '%s': GDAL driver '%s' not available"), filename.GetFullName(),
+                           myDriverName);
+                return false;
+            }
             if (poDriver->Delete(filename.GetFullPath().mb_str(wxConvUTF8)) != CE_None) {
                 wxLogError(_("Deleting '%s' Failed!"), filename.GetFullName());
                 return false;
@@ -199,7 +204,12 @@ bool vrLayerManager::Erase(const wxFileName& filename) {
         case vrDRIVER_RASTER_SGRD7:
         case vrDRIVER_RASTER_WMS: {
             GDALDriver* myGDALDriver = GetGDALDriverManager()->GetDriverByName(myDriverName.mb_str(wxConvUTF8));
-            wxASSERT(myGDALDriver);
+            if (myGDALDriver == nullptr) {
+                // e.g. C2D: not available in a stock GDAL
+                wxLogError(_("Unable to delete '%s': GDAL driver '%s' not available"), filename.GetFullName(),
+                           myDriverName);
+                return false;
+            }
             if (myGDALDriver->Delete(filename.GetFullPath().mb_str(wxConvUTF8)) != CE_None) {
                 wxLogError(_("Deleting '%s' Failed!"), filename.GetFullName());
                 return false;

@@ -164,3 +164,42 @@ TEST_F(LayerVectorOGR, FeatureWithoutGeometry) {
 
     myDriver->Delete(myFileName.GetFullPath().mb_str(wxConvUTF8));
 }
+
+// threaded engine: the vector layer image is transparent where nothing is drawn
+TEST_F(LayerVectorOGR, GetDataThread) {
+    wxFileName::Mkdir(g_TestPathOutput, wxS_DIR_DEFAULT, wxPATH_MKDIR_FULL);
+    wxFileName myFileName(g_TestPathOutput, "thread_points.shp");
+    GDALDriver* myDriver = GetGDALDriverManager()->GetDriverByName("ESRI Shapefile");
+    ASSERT_TRUE(myDriver != nullptr);
+    if (myFileName.Exists()) {
+        myDriver->Delete(myFileName.GetFullPath().mb_str(wxConvUTF8));
+    }
+    {
+        vrLayerVectorOGR myLayer;
+        ASSERT_TRUE(myLayer.Create(myFileName, wkbPoint));
+        OGRPoint myPoint(5, 5);
+        EXPECT_NE(myLayer.AddFeature(&myPoint), wxNOT_FOUND);
+    }
+
+    {
+        vrLayerVectorOGR myLayer;
+        ASSERT_TRUE(myLayer.Open(myFileName, false));
+        vrRenderVector myRender;
+        myRender.SetColorPen(*wxRED);
+        myRender.SetSize(5);
+        wxImage myImg(100, 100);
+        // vector layers weren't drawn at all by the threaded engine
+        ASSERT_TRUE(myLayer.GetDataThread(&myImg, vrRealRect(0, 10, 10, -10), 0.1, &myRender));
+        ASSERT_TRUE(myImg.HasAlpha());
+        EXPECT_EQ(myLayer.GetObjectDrawn(), 1);
+
+        // nothing drawn in the corner: transparent
+        EXPECT_EQ(myImg.GetAlpha(5, 5), 0);
+        // the point at (5, 5) is in the middle of the image: opaque red
+        EXPECT_EQ(myImg.GetAlpha(50, 50), 255);
+        EXPECT_EQ(myImg.GetRed(50, 50), 255);
+        EXPECT_EQ(myImg.GetGreen(50, 50), 0);
+        EXPECT_EQ(myImg.GetBlue(50, 50), 0);
+    }
+    myDriver->Delete(myFileName.GetFullPath().mb_str(wxConvUTF8));
+}

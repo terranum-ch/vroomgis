@@ -49,11 +49,24 @@ enum vrDRIVERS_TYPE {
     vrDRIVER_USER_DEFINED
 };
 
-static const wxString vrDRIVERS_EXTENSION[] = {"*.shp", "*.c2p", "*.memory", "*.tif;*.tiff", "*.jpg;*.jpeg", "*.adf",
-                                               "*.c2d", "*.asc", "*.grd",    "*.xml",        "*.*"};
+// The three tables below are indexed by vrDRIVERS_TYPE: they must have one entry per type (checked below).
+static const wxString vrDRIVERS_EXTENSION[] = {
+    "*.shp",         // vrDRIVER_VECTOR_SHP
+    "*.c2p",         // vrDRIVER_VECTOR_C2P
+    "*.memory",      // vrDRIVER_VECTOR_MEMORY
+    "*.tif;*.tiff",  // vrDRIVER_RASTER_TIFF
+    "*.jpg;*.jpeg",  // vrDRIVER_RASTER_JPEG
+    "*.adf",         // vrDRIVER_RASTER_ESRIGRID
+    "*.c2d",         // vrDRIVER_RASTER_C2D
+    "*.asc",         // vrDRIVER_RASTER_EASC
+    "*.grd",         // vrDRIVER_RASTER_SGRD7
+    "*.xml",         // vrDRIVER_RASTER_WMS
+    "",              // vrDRIVER_RASTER_MEMORY (no file)
+    "*.*"            // vrDRIVER_USER_DEFINED
+};
 
-const wxString vrDRIVERS_GDAL_NAMES[] = {"ESRI Shapefile", "SQLite", "Memory", "GTiff", "JPEG", "AIG", "C2D",
-                                         "AAIGrid",        "GS7BG",  "WMS",    ""};
+const wxString vrDRIVERS_GDAL_NAMES[] = {"ESRI Shapefile", "SQLite", "Memory", "GTiff", "JPEG", "AIG",
+                                         "C2D",            "AAIGrid", "GS7BG", "WMS",   "MEM",  ""};
 
 const wxString vrDRIVERS_NAMES[] = {"Shapefiles",
                                     "ColtopGIS project",
@@ -65,7 +78,15 @@ const wxString vrDRIVERS_NAMES[] = {"Shapefiles",
                                     "ESRI ASCII grid",
                                     "Surfer 7 Binary Grid",
                                     "Web Map Services",
+                                    "Memory raster",
                                     "User defined"};
+
+static_assert(sizeof(vrDRIVERS_EXTENSION) / sizeof(vrDRIVERS_EXTENSION[0]) == vrDRIVER_USER_DEFINED + 1,
+              "vrDRIVERS_EXTENSION must have one entry per vrDRIVERS_TYPE");
+static_assert(sizeof(vrDRIVERS_GDAL_NAMES) / sizeof(vrDRIVERS_GDAL_NAMES[0]) == vrDRIVER_USER_DEFINED + 1,
+              "vrDRIVERS_GDAL_NAMES must have one entry per vrDRIVERS_TYPE");
+static_assert(sizeof(vrDRIVERS_NAMES) / sizeof(vrDRIVERS_NAMES[0]) == vrDRIVER_USER_DEFINED + 1,
+              "vrDRIVERS_NAMES must have one entry per vrDRIVERS_TYPE");
 
 class vrDrivers {
   public:

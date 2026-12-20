@@ -62,7 +62,8 @@ class vrRenderVectorC2PDips : public vrRenderVector {
     const int GetDipWidth() const;
 
     void SetDipWidth(int value);
-    // virtual void SetTransparency(int value);
+    // resets the colour cache: cached colours include the transparency
+    virtual void SetTransparency(int value);
 
     inline const int GetSize() const;
 
@@ -135,6 +136,9 @@ class vrRenderVectorC2PPoly : public vrRenderVector {
     inline const bool IsUsingDefaultBrush() const;
 
     void SetUseDefaultBrush(bool value);
+
+    // resets the colour cache: cached colours include the transparency
+    virtual void SetTransparency(int value);
 
     virtual bool Serialize(vrSerialize& serialobj);
 };

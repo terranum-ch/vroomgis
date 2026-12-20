@@ -385,3 +385,39 @@ TEST_F(RasterDrawGDAL, ThreadedDrawWithTransparency) {
     EXPECT_TRUE(myLayer.GetDataThread(&myImg, vrRealRect(0, 5, 10, -5), 1.0, &myRender));
     EXPECT_TRUE(myImg.IsOk());
 }
+
+TEST_F(RasterDrawGDAL, ThreadedDrawIsTransparentOutsideRaster) {
+    wxFileName myFileName = CreateTiff("threadalpha.tif", 1, [](int band, int col, int row) {
+        return static_cast<GByte>(10 * col);
+    });
+    vrLayerRasterGDAL myLayer;
+    ASSERT_TRUE(myLayer.Open(myFileName, false));
+
+    // display twice as wide as the raster: the right half has no raster
+    vrRenderRaster myRender;
+    wxImage myImg(20, 5);
+    ASSERT_TRUE(myLayer.GetDataThread(&myImg, vrRealRect(0, 5, 20, -5), 1.0, &myRender));
+    ASSERT_EQ(myImg.GetSize(), wxSize(20, 5));
+    ASSERT_TRUE(myImg.HasAlpha());
+    // outside of the raster: transparent (used to be opaque, hiding the layers below)
+    EXPECT_EQ(myImg.GetAlpha(15, 2), 0);
+    // raster: opaque, stretched grey values (0 - 90)
+    EXPECT_EQ(myImg.GetAlpha(4, 2), 255);
+    EXPECT_EQ(myImg.GetRed(0, 2), 0);
+    EXPECT_EQ(myImg.GetRed(9, 2), 255);
+}
+
+TEST_F(RasterDrawGDAL, PixelSizeWithoutGeoTransform) {
+    wxFileName myFileName(g_TestPathOutput, "nogeotransform.tif");
+    GDALDataset* myDataset = GetGDALDriverManager()->GetDriverByName("GTiff")->Create(myFileName.GetFullPath().mb_str(wxConvUTF8), 4, 4,
+                                                                   1, GDT_Byte, nullptr);
+    ASSERT_TRUE(myDataset != nullptr);
+    GDALClose(myDataset);
+    m_files.Add(myFileName.GetFullPath());
+
+    vrLayerRasterGDAL myLayer;
+    ASSERT_TRUE(myLayer.Open(myFileName, false));
+    // used to read an empty array
+    EXPECT_DOUBLE_EQ(myLayer.GetPixelWidth(), 0.0);
+    EXPECT_DOUBLE_EQ(myLayer.GetPixelHeight(), 0.0);
+}

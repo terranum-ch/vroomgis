@@ -53,19 +53,12 @@ void vrRenderVectorC2PDips::SetDipWidth(int value) {
     m_dipWidth = value;
 }
 
-/*
 void vrRenderVectorC2PDips::SetTransparency(int value) {
-        vrRender::SetTransparency(value);
-        // change all colours
-        for (unsigned int i = 0; i<m_dipColours.GetCount(); i++) {
-                wxColour myColour (m_dipColours.Item(i).m_colour.Red(),
-                                                   m_dipColours.Item(i).m_colour.Green(),
-                                                   m_dipColours.Item(i).m_colour.Blue(),
-                                                   GetTransparencyChar());
-                m_dipColours.Item(i).m_colour = myColour;
-        }
+    vrRenderVector::SetTransparency(value);
+    // the cached colour includes the previous transparency
+    m_memoryFamilyID = wxNOT_FOUND;
+    m_memoryColour = wxColour();
 }
-*/
 
 void vrRenderVectorC2PDips::SetSize(int value) {
     m_size = value;
@@ -145,8 +138,9 @@ wxColour vrRenderVectorC2PDips::GetDipColour(long familyID) {
         }
     }
 
-    // if family not found, return the default colour
-    return m_dipColours.Item(0).m_colour;
+    // if family not found, return the default colour (with the transparency, as the other colours)
+    const wxColour& myDefault = m_dipColours.Item(0).m_colour;
+    return wxColour(myDefault.Red(), myDefault.Green(), myDefault.Blue(), GetTransparencyChar());
 }
 
 bool vrRenderVectorC2PDips::IsFamilyVisible(long familyID) {
@@ -185,6 +179,9 @@ bool vrRenderVectorC2PDips::Serialize(vrSerialize& serialobj) {
         serialobj >> m_useDefaultColour;
         serialobj >> m_dipColours.Item(0).m_colour;
         serialobj >> m_useOutline;
+        // colours and transparency may have changed
+        m_memoryFamilyID = wxNOT_FOUND;
+        m_memoryColour = wxColour();
     }
     serialobj.LeaveObject();
     return serialobj.IsOk();
@@ -271,8 +268,16 @@ wxColour vrRenderVectorC2PPoly::GetPolyColour(long familyid) {
         }
     }
 
-    // if family not found, return the default colour
-    return m_polyColours.Item(0).m_colour;
+    // if family not found, return the default colour (with the transparency, as the other colours)
+    const wxColour& myDefault = m_polyColours.Item(0).m_colour;
+    return wxColour(myDefault.Red(), myDefault.Green(), myDefault.Blue(), GetTransparencyChar());
+}
+
+void vrRenderVectorC2PPoly::SetTransparency(int value) {
+    vrRenderVector::SetTransparency(value);
+    // the cached colour includes the previous transparency
+    m_memoryFamilyID = wxNOT_FOUND;
+    m_memoryColour = wxColour();
 }
 
 void vrRenderVectorC2PPoly::SetUseDefaultBrush(bool value) {
@@ -302,6 +307,9 @@ bool vrRenderVectorC2PPoly::Serialize(vrSerialize& serialobj) {
         SetBrushStyle(myBrushStyle);
         SetColorBrush(myBrushColour);
         SetColorPen(myPenColour);
+        // transparency may have changed
+        m_memoryFamilyID = wxNOT_FOUND;
+        m_memoryColour = wxColour();
     }
     serialobj.LeaveObject();
     return serialobj.IsOk();

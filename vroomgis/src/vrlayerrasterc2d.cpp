@@ -52,10 +52,9 @@ bool vrLayerRasterC2D::_GetRasterData(unsigned char** imgdata, const wxSize& out
                        readimgpxinfo.GetHeight(), mySlopeData, outimgpxsize.GetWidth(), outimgpxsize.GetHeight(),
                        GDT_Float32, 0, 0) != CE_None) {
         wxLogError("Error gettign C2D slope, maybe out of memory");
-        if (mySlopeData != nullptr) {
-            CPLFree(mySlopeData);
-            mySlopeData = nullptr;
-        }
+        CPLFree(mySlopeData);
+        free(*imgdata);
+        *imgdata = nullptr;
         return false;
     }
 
@@ -66,10 +65,10 @@ bool vrLayerRasterC2D::_GetRasterData(unsigned char** imgdata, const wxSize& out
                        readimgpxinfo.GetHeight(), myAspectData, outimgpxsize.GetWidth(), outimgpxsize.GetHeight(),
                        GDT_Float32, 0, 0) != CE_None) {
         wxLogError("Error gettign C2D aspect, maybe out of memory");
-        if (myAspectData != nullptr) {
-            CPLFree(myAspectData);
-            myAspectData = nullptr;
-        }
+        CPLFree(myAspectData);
+        CPLFree(mySlopeData);
+        free(*imgdata);
+        *imgdata = nullptr;
         return false;
     }
 

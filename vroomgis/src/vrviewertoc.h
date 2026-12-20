@@ -166,6 +166,9 @@ class vrViewerTOCTreeData : public wxTreeItemData {
 
     vrVIEWERTOC_TREEDATA_TYPES m_itemType;
     vrVIEWERTOC_IMAGES_TYPES m_checkedImgType;
+    // renderer of a layer item (nullptr for groups). Layers are identified by their renderer, not by their name:
+    // several layers may have the same display name.
+    vrRenderer* m_renderer;
 };
 
 /************************************ vrViewerTOCTree **********************************************/
@@ -178,6 +181,12 @@ class vrViewerTOCTree : public vrViewerTOC {
     wxTreeItemId _IndexToTree(wxTreeItemId root, const wxString& searchtext, vrVIEWERTOC_TREEDATA_TYPES searchtype);
 
     int _TreeToIndex(wxTreeItemId treeitem, vrVIEWERTOC_TREEDATA_TYPES searchtype);
+
+    wxTreeItemId _RendererToTree(wxTreeItemId root, vrRenderer* renderer);
+
+    wxTreeItemId _IndexToLayerItem(int index);
+
+    bool _IsDescendant(wxTreeItemId item, wxTreeItemId ancestor);
 
     void _InitBitmapList();
 
@@ -193,9 +202,7 @@ class vrViewerTOCTree : public vrViewerTOC {
 
     bool _IsVisible(wxTreeItemId item);
 
-    void _ReorderFromTree(wxTreeItemId moveditem);
-
-    int _SearchIntoViewerLayerManager(const wxString& layername);
+    void _ReorderFromTree();
 
     void OnMouseDown(wxMouseEvent& event);
 

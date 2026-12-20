@@ -151,3 +151,23 @@ TEST_F(ViewerLayerManager, MoveLayer) {
     EXPECT_TRUE(m_ViewManager->Move(0, 2));
     EXPECT_TRUE(m_ViewManager->GetRenderer(0)->GetLayer()->GetDisplayName().GetFullName() == g_TestFileJPEG);
 }
+
+TEST_F(ViewerLayerManager, WithoutTocAndDisplay) {
+    // the fixture manager has no TOC and no display: these calls used to dereference null pointers
+    ASSERT_TRUE(m_ViewManager->GetDisplay() == nullptr);
+    EXPECT_TRUE(m_LayerManager->Open(wxFileName(g_TestPath, g_TestFileSHP)));
+    vrLayer* myLayer = m_LayerManager->GetLayer(wxFileName(g_TestPath, g_TestFileSHP));
+    ASSERT_TRUE(myLayer != nullptr);
+
+    m_ViewManager->FreezeBegin();
+    EXPECT_TRUE(m_ViewManager->Add(-1, myLayer));
+    m_ViewManager->FreezeEnd();
+    EXPECT_EQ(m_ViewManager->GetCount(), 1);
+
+    m_ViewManager->Reload();
+    m_ViewManager->ZoomToFit();
+    m_ViewManager->InitializeExtent(vrRealRect(0, 10, 10, -10));
+    EXPECT_FALSE(m_ViewManager->Zoom(vrRealRect(0, 10, 10, -10)));
+    EXPECT_FALSE(m_ViewManager->ZoomOut(vrRealRect(0, 10, 10, -10)));
+    EXPECT_EQ(m_ViewManager->Select(wxRect(0, 0, 10, 10)), wxNOT_FOUND);
+}

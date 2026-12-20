@@ -84,3 +84,19 @@ TEST_F(LayerManager, RemoveLayer1) {
     // myLayer isn't valid anymore dont test again !
     // EXPECT_TRUE(myLayerManager.Close(myLayer)==false);
 }
+
+TEST_F(LayerManager, EraseWithoutGDALDriver) {
+    // stock GDAL has no C2D driver: Erase used to dereference a null driver
+    GDALAllRegister();
+    if (GetGDALDriverManager()->GetDriverByName("C2D") != nullptr) {
+        GTEST_SKIP() << "C2D driver available";
+    }
+    vrLayerManager myLayerManager;
+    EXPECT_FALSE(myLayerManager.Erase(wxFileName(g_TestPathOutput, "missing.c2d")));
+}
+
+TEST_F(LayerManager, OpenFailureDoesNotKeepLayer) {
+    vrLayerManager myLayerManager;
+    EXPECT_FALSE(myLayerManager.Open(wxFileName(g_TestPathOutput, "missing.shp")));
+    EXPECT_EQ(myLayerManager.GetCount(), 0);
+}

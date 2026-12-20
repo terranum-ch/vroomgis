@@ -23,12 +23,18 @@ bool vrCoordinate::_ComputePixelSize() {
     ClearPixelSize();
     double myPxWidth = m_viewer->GetSize().GetWidth();
 
-    if (m_wndExtent.m_width <= 0) {
+    // the extent width may be negative (sign kept by UpdateExtent()), the pixel size is always positive
+    if (m_wndExtent.m_width == 0) {
         wxLogError("Extent not defined, computing pixel size not possible");
         return false;
     }
 
-    double myPixelSize = m_wndExtent.m_width / myPxWidth;
+    if (myPxWidth <= 0) {
+        wxLogError("Display size not defined, computing pixel size not possible");
+        return false;
+    }
+
+    double myPixelSize = fabs(m_wndExtent.m_width) / myPxWidth;
     if (myPixelSize <= 0) {
         wxLogError("Error computing pixel size. It is bellow 0 : %.f", myPixelSize);
         return false;
@@ -240,26 +246,46 @@ bool vrCoordinate::ConvertFromPixels(const wxPoint& in, wxPoint2DDouble& out) {
         return false;
     }
     wxASSERT(m_wndExtent.IsOk());
+    double myPixelSize = GetPixelSize();
+    if (myPixelSize <= 0) {
+        return false;
+    }
 
     wxPoint2DDouble myLeftTop = m_wndExtent.GetLeftTop();
     if (m_wndExtent.m_width > 0) {
-        out.m_x = myLeftTop.m_x + (in.x * GetPixelSize());
+        out.m_x = myLeftTop.m_x + (in.x * myPixelSize);
     } else {
-        out.m_x = myLeftTop.m_x - (in.x * GetPixelSize());
+        out.m_x = myLeftTop.m_x - (in.x * myPixelSize);
     }
 
     if (m_wndExtent.m_height > 0) {
-        out.m_y = myLeftTop.m_y + (in.y * GetPixelSize());
+        out.m_y = myLeftTop.m_y + (in.y * myPixelSize);
     } else {
-        out.m_y = myLeftTop.m_y - (in.y * GetPixelSize());
+        out.m_y = myLeftTop.m_y - (in.y * myPixelSize);
     }
     return true;
 }
 
+// inverse of ConvertFromPixels(): takes the sign of the extent width and height into account
 bool vrCoordinate::ConvertToPixels(const wxPoint2DDouble& in, wxPoint& out) {
     out = wxPoint(0, 0);
-    out.x = wxRound((in.m_x - m_wndExtent.GetLeftTop().m_x) / GetPixelSize());
-    out.y = wxRound((m_wndExtent.GetLeftTop().m_y - in.m_y) / GetPixelSize());
+    double myPixelSize = GetPixelSize();
+    if (myPixelSize <= 0) {
+        return false;
+    }
+
+    wxPoint2DDouble myLeftTop = m_wndExtent.GetLeftTop();
+    if (m_wndExtent.m_width > 0) {
+        out.x = wxRound((in.m_x - myLeftTop.m_x) / myPixelSize);
+    } else {
+        out.x = wxRound((myLeftTop.m_x - in.m_x) / myPixelSize);
+    }
+
+    if (m_wndExtent.m_height > 0) {
+        out.y = wxRound((in.m_y - myLeftTop.m_y) / myPixelSize);
+    } else {
+        out.y = wxRound((myLeftTop.m_y - in.m_y) / myPixelSize);
+    }
     return true;
 }
 

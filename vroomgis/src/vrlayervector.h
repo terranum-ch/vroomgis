@@ -177,6 +177,9 @@ class vrLayerVectorOGR : public vrLayerVector {
     virtual bool GetData(wxBitmap* bmp, const vrRealRect& coord, double pxsize, const vrRender* render = nullptr,
                          vrLabel* label = nullptr);
 
+    virtual bool GetDataThread(wxImage* bmp, const vrRealRect& coord, double pxsize, const vrRender* render = nullptr,
+                               vrLabel* label = nullptr);
+
     bool SetAttributeFilter(const wxString& query);
 
   private:

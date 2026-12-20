@@ -17,6 +17,8 @@
 
 #include "vrdriver.h"
 
+#include <wx/tokenzr.h>
+
 wxString vrDrivers::GetWildcards(const vrDRIVERS_FLAG& flags) {
     wxArrayInt myTypes;
     if (flags & vrDRIVERS_FLAG_GENERIC) {
@@ -75,9 +77,16 @@ vrDRIVERS_TYPE vrDrivers::GetType(const wxString& extension) {
         myExtension = myExtension.Left(mySpaceFound);
     }
 
-    for (unsigned int i = 0; i < sizeof(vrDRIVERS_EXTENSION) / sizeof(wxString); i++) {
-        if (!vrDRIVERS_EXTENSION[i].IsEmpty()) {
-            if (vrDRIVERS_EXTENSION[i].Find(myExtension.Lower()) != wxNOT_FOUND) {
+    // compare with each extension of each driver ("*.tif;*.tiff"). Exact comparison: a part of an extension
+    // ("iff", "mem") isn't a supported extension.
+    wxString myPattern = "*." + myExtension.Lower();
+    for (unsigned int i = 0; i < sizeof(vrDRIVERS_EXTENSION) / sizeof(vrDRIVERS_EXTENSION[0]); i++) {
+        if (i == vrDRIVER_USER_DEFINED) {
+            continue;  // "*.*" isn't a real extension
+        }
+        wxStringTokenizer myTokenizer(vrDRIVERS_EXTENSION[i], ";");
+        while (myTokenizer.HasMoreTokens()) {
+            if (myTokenizer.GetNextToken() == myPattern) {
                 return (vrDRIVERS_TYPE)i;
             }
         }

@@ -89,11 +89,15 @@ class RendererC2P : public ::testing::Test {
         for (const char* myName : myLayerNames) {
             OGRLayer* myLayer = myDataset->CreateLayer(myName, nullptr, wkbPoint, nullptr);
             ASSERT_TRUE(myLayer != nullptr);
-            OGRFeature* myFeature = OGRFeature::CreateFeature(myLayer->GetLayerDefn());
-            OGRPoint myPoint(5, 5);
-            myFeature->SetGeometry(&myPoint);
-            ASSERT_EQ(myLayer->CreateFeature(myFeature), OGRERR_NONE);
-            OGRFeature::DestroyFeature(myFeature);
+            // two points and a dip without position, stored at (NoData, NoData)
+            const double myCoords[3][2] = {{5, 5}, {7, 8}, {-9999, -9999}};
+            for (const auto& myCoord : myCoords) {
+                OGRFeature* myFeature = OGRFeature::CreateFeature(myLayer->GetLayerDefn());
+                OGRPoint myPoint(myCoord[0], myCoord[1]);
+                myFeature->SetGeometry(&myPoint);
+                ASSERT_EQ(myLayer->CreateFeature(myFeature), OGRERR_NONE);
+                OGRFeature::DestroyFeature(myFeature);
+            }
         }
         GDALClose(myDataset);
     }
@@ -145,4 +149,16 @@ TEST_F(RendererC2P, DrawUnsupportedLayerTypeDoesNotCrash) {
     vrRealRect myExtent(0, 10, 10, -10);
     EXPECT_TRUE(myLayer.GetData(&myBmp, myExtent, 0.1, myRenderer.GetRender(), myRenderer.GetLabel()));
     EXPECT_EQ(myLayer.GetObjectDrawn(), 0);
+}
+
+TEST_F(RendererC2P, ExtentWithoutNoDataPoints) {
+    vrLayerVectorC2P myLayer;
+    ASSERT_TRUE(myLayer.Open(LayerFileName(0)));
+    vrRealRect myExtent;
+    ASSERT_TRUE(myLayer.GetExtent(myExtent));
+    // the (-9999, -9999) point used to be part of the extent
+    EXPECT_DOUBLE_EQ(myExtent.GetLeft(), 5);
+    EXPECT_DOUBLE_EQ(myExtent.GetRight(), 7);
+    EXPECT_DOUBLE_EQ(wxMax(myExtent.GetTop(), myExtent.GetBottom()), 8);
+    EXPECT_DOUBLE_EQ(wxMin(myExtent.GetTop(), myExtent.GetBottom()), 5);
 }

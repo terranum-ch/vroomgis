@@ -22,7 +22,7 @@
 
 vrOperationVectorProfiler::vrOperationVectorProfiler(OGRGeometry* geometry, vrLayerRasterGDAL* raster) {
     m_lineString = nullptr;
-    if (geometry->getGeometryType() == wkbFlatten(wkbLineString)) {
+    if (geometry != nullptr && wkbFlatten(geometry->getGeometryType()) == wkbLineString) {
         m_lineString = static_cast<OGRLineString*>(geometry);
     }
     m_rasterLayer = raster;
@@ -30,10 +30,12 @@ vrOperationVectorProfiler::vrOperationVectorProfiler(OGRGeometry* geometry, vrLa
     m_pixelHeight = 0;
     m_noDataValue = -9999;
 
+    // without geotransform, the pixel size stays 0 and IsOk() returns false
     wxArrayDouble myGeoTransform;
-    m_rasterLayer->GetGeoTransform(myGeoTransform);
-    m_pixelWidth = myGeoTransform.Item(1);
-    m_pixelHeight = myGeoTransform.Item(5);
+    if (m_rasterLayer != nullptr && m_rasterLayer->GetGeoTransform(myGeoTransform)) {
+        m_pixelWidth = myGeoTransform.Item(1);
+        m_pixelHeight = myGeoTransform.Item(5);
+    }
 
     m_increment_X = fabs(m_pixelWidth);
     m_increment_Y = fabs(m_pixelHeight);
@@ -46,11 +48,23 @@ bool vrOperationVectorProfiler::IsOk() {
         return false;
     }
 
-    return m_rasterLayer != nullptr;
+    if (m_rasterLayer == nullptr) {
+        return false;
+    }
+
+    // pixel size needed to compute the profile points
+    return m_pixelWidth != 0 && m_pixelHeight != 0;
 }
 
 bool vrOperationVectorProfiler::DoProfile(int bandindex) {
+    // results of a previous call aren't kept
+    m_zResults.Clear();
     if (!IsOk()) {
+        return false;
+    }
+
+    if (bandindex < 0) {
+        wxLogError(_("Band index %d isn't valid"), bandindex);
         return false;
     }
 
@@ -105,6 +119,12 @@ bool vrOperationVectorProfiler::DoProfile(int bandindex) {
             m_zResults.Add(m_noDataValue);
             continue;
         }
+        if (bandindex >= (int)myValues.GetCount()) {
+            wxLogError(_("Band index %d isn't valid, the raster has %d band(s)"), bandindex,
+                       (int)myValues.GetCount());
+            m_zResults.Clear();
+            return false;
+        }
         double myZVal = myValues.Item(bandindex);
         // wxLogMessage(_("%f"), myZVal);
         m_zResults.Add(myZVal);
@@ -152,19 +172,24 @@ bool vrOperationVectorProfiler::GetResultLine(OGRGeometry* line) {
         return false;
     }
 
+    if (wkbFlatten(line->getGeometryType()) != wkbLineString) {
+        wxLogError(_("Line Geometry isn't a line!"));
+        return false;
+    }
+
     OGRLineString* myLine = static_cast<OGRLineString*>(line);
     for (unsigned int i = 0; i < m_zResults.GetCount(); i++) {
-        OGRPoint* myPt = static_cast<OGRPoint*>(OGRGeometryFactory::createGeometry(wkbPoint));
-        if (!GetResultPoint(i, myPt)) {
-            wxLogError(_("Error getting point: %ld"), i);
-            OGRGeometryFactory::destroyGeometry(myPt);
+        // addPoint() copies the point
+        OGRPoint myPt;
+        if (!GetResultPoint(i, &myPt)) {
+            wxLogError(_("Error getting point: %u"), i);
             continue;
         }
 
-        myLine->addPoint(myPt);
+        myLine->addPoint(&myPt);
     }
 
-    return myLine;
+    return true;
 }
 
 double vrOperationVectorProfiler::GetIncrementDistance() {

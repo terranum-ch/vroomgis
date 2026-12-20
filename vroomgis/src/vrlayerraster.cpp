@@ -87,15 +87,21 @@ bool vrLayerRaster::GetGeoTransform(wxArrayDouble& geotransform) {
     return true;
 }
 
+// 0 if the geotransform isn't available
 double vrLayerRaster::GetPixelWidth() {
     wxArrayDouble myGeotransform;
-    GetGeoTransform(myGeotransform);
+    if (!GetGeoTransform(myGeotransform)) {
+        return 0;
+    }
     return myGeotransform[1];
 }
 
+// 0 if the geotransform isn't available
 double vrLayerRaster::GetPixelHeight() {
     wxArrayDouble myGeotransform;
-    GetGeoTransform(myGeotransform);
+    if (!GetGeoTransform(myGeotransform)) {
+        return 0;
+    }
     return myGeotransform[5];
 }
 
@@ -738,57 +744,42 @@ bool vrLayerRasterGDAL::GetDataThread(wxImage* bmp, const vrRealRect& coord, dou
         }
     }
 
-    // drawing the image on the passed bmp
-    wxBitmap myBmp(bmp->GetSize());
-    wxMemoryDC dc(myBmp);
-    // dc.Clear();
-
-    dc.DrawBitmap(myImg, myImgPos.GetX(), myImgPos.GetY(), true);
-    dc.SelectObject(wxNullBitmap);
-    *bmp = myBmp.ConvertToImage();
-
-    //  transparency problem under linux
-#if __LINUX__
-    // set image transparency. Image is fully transparent, except for pixels where bitmap
-    // was drawn. Those are set the the user defined transparency
-    char myBackgroundTransparency = 0;
-    // int myUserTransparency = 255 - (render->GetTransparency() * 255 / 100);
-    unsigned char* alphachar = nullptr;
-
-    unsigned int myimglen = bmp->GetWidth() * bmp->GetHeight();
-    alphachar = (unsigned char*)malloc(myimglen);
-    if (alphachar == nullptr) {
-        wxLogError(_("Error creating translucency"));
+    // build the layer image: same size as the display, fully transparent except where the raster is. Built
+    // directly as a wxImage (no wxBitmap), so the alpha channel is the same on all platforms. The layers images
+    // are merged afterwards: without alpha, each one would hide the layers below.
+    wxSize myOutSize = bmp->GetSize();
+    if (myOutSize.GetWidth() <= 0 || myOutSize.GetHeight() <= 0) {
+        wxLogError("Destination image size is invalid (%d, %d)", myOutSize.GetWidth(), myOutSize.GetHeight());
         return false;
     }
+    wxImage myOut(myOutSize, true);  // black
+    myOut.InitAlpha();
+    memset(myOut.GetAlpha(), 0, myOutSize.GetWidth() * myOutSize.GetHeight());
 
-    for (unsigned int i = 0; i < myimglen; i++) {
-        *(alphachar + i) = myBackgroundTransparency;
-    }
-    if (!bmp->HasAlpha()) {
-        bmp->InitAlpha();
-        // wxLogMessage("Initing alpha");
-    }
-    bmp->SetAlpha(alphachar, false);
-
-    // clip the drawn area to the bitmap
-    if (myImgPos.GetHeight() + myImgPos.GetY() > bmp->GetHeight()) {
-        myImgPos.height = bmp->GetHeight() - myImgPos.GetY();
-    }
-
-    if (myImgPos.GetWidth() + myImgPos.GetX() > bmp->GetWidth()) {
-        myImgPos.width = bmp->GetWidth() - myImgPos.GetX();
-    }
-
-    wxASSERT(myImgPos.GetWidth() + myImgPos.GetX() <= bmp->GetWidth());
-    wxASSERT(myImgPos.GetHeight() + myImgPos.GetY() <= bmp->GetHeight());
-
-    for (int x = myImgPos.GetX(); x < myImgPos.GetWidth() + myImgPos.GetX(); x++) {
-        for (int y = myImgPos.y; y < myImgPos.GetHeight() + myImgPos.y; y++) {
-            bmp->SetAlpha(x, y, (char)myUserTransparency);
+    // copy the raster, clipped to the destination image
+    const unsigned char* myRGB = myImg.GetData();
+    const unsigned char* myAlpha = myImg.HasAlpha() ? myImg.GetAlpha() : nullptr;
+    unsigned char* myOutRGB = myOut.GetData();
+    unsigned char* myOutAlpha = myOut.GetAlpha();
+    for (int y = 0; y < myImgPos.GetHeight(); y++) {
+        int myOutY = myImgPos.GetY() + y;
+        if (myOutY < 0 || myOutY >= myOutSize.GetHeight()) {
+            continue;
+        }
+        for (int x = 0; x < myImgPos.GetWidth(); x++) {
+            int myOutX = myImgPos.GetX() + x;
+            if (myOutX < 0 || myOutX >= myOutSize.GetWidth()) {
+                continue;
+            }
+            int mySrc = y * myImgPos.GetWidth() + x;
+            int myDst = myOutY * myOutSize.GetWidth() + myOutX;
+            myOutRGB[myDst * 3] = myRGB[mySrc * 3];
+            myOutRGB[myDst * 3 + 1] = myRGB[mySrc * 3 + 1];
+            myOutRGB[myDst * 3 + 2] = myRGB[mySrc * 3 + 2];
+            myOutAlpha[myDst] = myAlpha != nullptr ? myAlpha[mySrc] : 255;
         }
     }
-#endif
+    *bmp = myOut;
 
     return true;
 }

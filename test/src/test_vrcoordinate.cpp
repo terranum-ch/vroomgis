@@ -195,3 +195,32 @@ TEST(Coordinates, ConvertFromPixels2) {
     EXPECT_TRUE(myCoord.ConvertFromPixels(wxRect(0, 0, 50, 100), myConvertedRect));
     EXPECT_TRUE(myConvertedRect == vrRealRect(0, 2000, 245, -495));
 }
+
+// ConvertToPixels() must be the inverse of ConvertFromPixels() whatever the signs of the extent
+TEST(Coordinates, ConvertRoundTripAllSigns) {
+    FakevrViewerDisplay myDisplay(wxSize(100, 50));
+    const vrRealRect myExtents[] = {vrRealRect(1000, 500, 100, -50), vrRealRect(1000, 500, 100, 50),
+                                    vrRealRect(1000, 500, -100, -50), vrRealRect(1000, 500, -100, 50)};
+    for (const vrRealRect& myExtent : myExtents) {
+        vrCoordinate myCoord(&myDisplay);
+        myCoord.SetExtent(myExtent);
+        EXPECT_DOUBLE_EQ(myCoord.GetPixelSize(), 1.0);
+
+        const wxPoint myPoints[] = {wxPoint(0, 0), wxPoint(10, 20), wxPoint(99, 49)};
+        for (const wxPoint& myPx : myPoints) {
+            wxPoint2DDouble myReal;
+            ASSERT_TRUE(myCoord.ConvertFromPixels(myPx, myReal));
+            wxPoint myBack;
+            ASSERT_TRUE(myCoord.ConvertToPixels(myReal, myBack));
+            EXPECT_EQ(myBack, myPx) << "extent " << myExtent.m_width << " x " << myExtent.m_height;
+        }
+    }
+}
+
+TEST(Coordinates, ConvertToPixelsWithoutPixelSize) {
+    FakevrViewerDisplay myDisplay;
+    vrCoordinate myCoord(&myDisplay);
+    wxPoint myPx;
+    // no extent: no pixel size, the conversion fails (used to return true with a pixel size of -1)
+    EXPECT_FALSE(myCoord.ConvertToPixels(wxPoint2DDouble(10, 10), myPx));
+}

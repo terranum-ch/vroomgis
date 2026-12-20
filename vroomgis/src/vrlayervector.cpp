@@ -700,6 +700,65 @@ bool vrLayerVectorOGR::GetData(wxBitmap* bmp, const vrRealRect& coord, double px
     return bReturn;
 }
 
+/**
+ * @brief Draws the layer into an image with an alpha channel (threaded engine).
+ *
+ * The layer is drawn twice with GetData(), on a black and on a white background. A pixel not drawn keeps the
+ * background colour (difference 255: transparent), an opaque pixel is the same on both (difference 0), partially
+ * transparent pixels (antialiasing, user transparency) are in between. The colour is recovered from the black
+ * background: black = alpha * colour. This doesn't depend on the alpha support of wxBitmap / wxDC on each platform.
+ */
+bool vrLayerVectorOGR::GetDataThread(wxImage* bmp, const vrRealRect& coord, double pxsize, const vrRender* render,
+                                     vrLabel* label) {
+    wxASSERT(bmp);
+    wxSize mySize = bmp->GetSize();
+    if (mySize.GetWidth() <= 0 || mySize.GetHeight() <= 0) {
+        wxLogError("Destination image size is invalid (%d, %d)", mySize.GetWidth(), mySize.GetHeight());
+        return false;
+    }
+
+    wxImage myImages[2];
+    const wxColour myBackgrounds[2] = {*wxBLACK, *wxWHITE};
+    for (int i = 0; i < 2; i++) {
+        wxBitmap myBmp(mySize, 24);
+        {
+            wxMemoryDC myDC(myBmp);
+            myDC.SetBackground(wxBrush(myBackgrounds[i]));
+            myDC.Clear();
+        }
+        if (!GetData(&myBmp, coord, pxsize, render, label)) {
+            return false;
+        }
+        myImages[i] = myBmp.ConvertToImage();
+    }
+
+    wxImage myOut(mySize, false);
+    myOut.InitAlpha();
+    const unsigned char* myOnBlack = myImages[0].GetData();
+    const unsigned char* myOnWhite = myImages[1].GetData();
+    unsigned char* myRGB = myOut.GetData();
+    unsigned char* myAlpha = myOut.GetAlpha();
+    int myCount = mySize.GetWidth() * mySize.GetHeight();
+    for (int p = 0; p < myCount; p++) {
+        int myDiff = 0;
+        for (int c = 0; c < 3; c++) {
+            myDiff += myOnWhite[p * 3 + c] - myOnBlack[p * 3 + c];
+        }
+        int myPixelAlpha = 255 - wxRound(myDiff / 3.0);
+        myPixelAlpha = wxMax(0, wxMin(255, myPixelAlpha));
+        myAlpha[p] = myPixelAlpha;
+        for (int c = 0; c < 3; c++) {
+            int myValue = 0;
+            if (myPixelAlpha > 0) {
+                myValue = wxRound(myOnBlack[p * 3 + c] * 255.0 / myPixelAlpha);
+            }
+            myRGB[p * 3 + c] = wxMin(255, myValue);
+        }
+    }
+    *bmp = myOut;
+    return true;
+}
+
 bool vrLayerVectorOGR::SetAttributeFilter(const wxString& query) {
     wxASSERT(m_layer);
     if (query == wxEmptyString) {

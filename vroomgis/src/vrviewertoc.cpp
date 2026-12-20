@@ -519,6 +519,7 @@ wxControl* vrViewerTOCList::GetControl() {
 vrViewerTOCTreeData::vrViewerTOCTreeData() {
     m_itemType = vrTREEDATA_TYPE_INVALID;
     m_checkedImgType = vrVIEWERTOC_IMAGE_CHECKED;
+    m_renderer = nullptr;
 }
 
 vrViewerTOCTreeData::~vrViewerTOCTreeData() {}
@@ -553,19 +554,59 @@ int vrViewerTOCTree::_TreeToIndex(wxTreeItemId treeitem, vrVIEWERTOC_TREEDATA_TY
     wxASSERT(m_tree);
     wxASSERT(GetViewerLayerManager());
 
-    wxString myItemText = m_tree->GetItemText(treeitem);
+    if (!treeitem.IsOk()) {
+        return wxNOT_FOUND;
+    }
     vrViewerTOCTreeData* myData = (vrViewerTOCTreeData*)m_tree->GetItemData(treeitem);
-    if (myData == nullptr) {
+    if (myData == nullptr || myData->m_itemType != searchtype || myData->m_renderer == nullptr) {
         return wxNOT_FOUND;
     }
 
     for (int i = 0; i < GetViewerLayerManager()->GetCount(); i++) {
-        wxString myTmpText = GetViewerLayerManager()->GetRenderer(i)->GetLayer()->GetDisplayName().GetFullName();
-        if (myData->m_itemType == searchtype && myTmpText.CompareTo(myItemText) == 0) {
+        if (GetViewerLayerManager()->GetRenderer(i) == myData->m_renderer) {
             return i;
         }
     }
     return wxNOT_FOUND;
+}
+
+wxTreeItemId vrViewerTOCTree::_RendererToTree(wxTreeItemId root, vrRenderer* renderer) {
+    wxTreeItemIdValue cookie;
+    wxTreeItemId item = m_tree->GetFirstChild(root, cookie);
+    while (item.IsOk()) {
+        vrViewerTOCTreeData* myData = (vrViewerTOCTreeData*)m_tree->GetItemData(item);
+        if (myData != nullptr && myData->m_itemType == vrTREEDATA_TYPE_LAYER && myData->m_renderer == renderer) {
+            return item;
+        }
+        if (m_tree->ItemHasChildren(item)) {
+            wxTreeItemId search = _RendererToTree(item, renderer);
+            if (search.IsOk()) {
+                return search;
+            }
+        }
+        item = m_tree->GetNextChild(root, cookie);
+    }
+    return wxTreeItemId();
+}
+
+// tree item of the layer at this index in the viewer layer manager
+wxTreeItemId vrViewerTOCTree::_IndexToLayerItem(int index) {
+    vrRenderer* myRenderer = GetViewerLayerManager()->GetRenderer(index);
+    if (myRenderer == nullptr) {
+        return wxTreeItemId();
+    }
+    return _RendererToTree(m_rootNode, myRenderer);
+}
+
+bool vrViewerTOCTree::_IsDescendant(wxTreeItemId item, wxTreeItemId ancestor) {
+    wxTreeItemId myParent = m_tree->GetItemParent(item);
+    while (myParent.IsOk()) {
+        if (myParent == ancestor) {
+            return true;
+        }
+        myParent = m_tree->GetItemParent(myParent);
+    }
+    return false;
 }
 
 void vrViewerTOCTree::_InitBitmapList() {
@@ -576,13 +617,13 @@ void vrViewerTOCTree::_InitBitmapList() {
         // unchecked
         wxMemoryDC myDC;
         myDC.SelectObject(myCheckBmp);
-        myDC.SetBackground(*wxTheBrushList->FindOrCreateBrush(m_tree->GetBackgroundColour(), wxBRUSHSTYLE_SOLID));
+        myDC.SetBackground(wxBrush(m_tree->GetBackgroundColour(), wxBRUSHSTYLE_SOLID));
         myDC.Clear();
         wxRendererNative::Get().DrawCheckBox(GetControl(), myDC, wxRect(0, 0, 16, 16), 0);
 
         // checked
         myDC.SelectObject(myUnCheckBmp);
-        myDC.SetBackground(*wxTheBrushList->FindOrCreateBrush(m_tree->GetBackgroundColour(), wxBRUSHSTYLE_SOLID));
+        myDC.SetBackground(wxBrush(m_tree->GetBackgroundColour(), wxBRUSHSTYLE_SOLID));
         myDC.Clear();
         wxRendererNative::Get().DrawCheckBox(GetControl(), myDC, wxRect(0, 0, 16, 16), wxCONTROL_CHECKED);
         myDC.SelectObject(wxNullBitmap);
@@ -656,10 +697,13 @@ void vrViewerTOCTree::_MoveLayer(wxTreeItemId origin, wxTreeItemId destination) 
     // insert item before destination
     wxTreeItemId myNewId = m_tree->InsertItem(myDestParent, myTarget, m_tree->GetItemText(origin),
                                               m_tree->GetItemImage(origin), -1, myDataCopy);
+    // a group is moved with its content
+    _CopyTreeItems(origin, myNewId, false);
     m_tree->SelectItem(myNewId);
-    //_CopyTreeItems(origin, myNewId);
 
-    _ReorderFromTree(myNewId);
+    // the origin must be removed before reordering: otherwise its layers are found twice
+    m_tree->Delete(origin);
+    _ReorderFromTree();
 }
 
 void vrViewerTOCTree::_SetVisible(wxTreeItemId item, bool visible) {
@@ -690,8 +734,9 @@ bool vrViewerTOCTree::_IsVisible(wxTreeItemId item) {
     return m_tree->GetItemImage(item) - myData->m_checkedImgType <= 0;
 }
 
-void vrViewerTOCTree::_ReorderFromTree(wxTreeItemId moveditem) {
-    // reorder items after a DND operation. items before moveditem should be moved!
+void vrViewerTOCTree::_ReorderFromTree() {
+    // put the renderers in the order of the layers in the tree (groups included). The layers before the actual one
+    // are already in place, so the actual layer is always moved up.
     wxArrayTreeItemIds myIdList;
     _FillTreeList(m_rootNode, myIdList);
     int myLayerIndex = 0;
@@ -701,10 +746,9 @@ void vrViewerTOCTree::_ReorderFromTree(wxTreeItemId moveditem) {
         if (myData->m_itemType != vrTREEDATA_TYPE_LAYER) {
             continue;
         }
-        wxString myLayerName = m_tree->GetItemText(myIdList.Item(i));
-        int iViewerLMIndex = _SearchIntoViewerLayerManager(myLayerName);
+        int iViewerLMIndex = _TreeToIndex(myIdList.Item(i), vrTREEDATA_TYPE_LAYER);
         if (iViewerLMIndex == wxNOT_FOUND) {
-            wxLogError(_("Error layer '%s' not found into ViewerLayerMaanger!"), myLayerName);
+            wxLogError(_("Error layer '%s' not found into ViewerLayerManager!"), m_tree->GetItemText(myIdList.Item(i)));
             continue;
         }
 
@@ -712,22 +756,7 @@ void vrViewerTOCTree::_ReorderFromTree(wxTreeItemId moveditem) {
             GetViewerLayerManager()->Move(iViewerLMIndex, myLayerIndex);
         }
         myLayerIndex++;
-
-        wxTreeItemId myActualId = myIdList.Item(i);
-        if (myActualId == moveditem) {
-            break;
-        }
     }
-}
-
-int vrViewerTOCTree::_SearchIntoViewerLayerManager(const wxString& layername) {
-    for (int i = 0; i < GetViewerLayerManager()->GetCount(); i++) {
-        wxString myActualName = GetViewerLayerManager()->GetRenderer(i)->GetLayer()->GetDisplayName().GetFullName();
-        if (myActualName == layername) {
-            return i;
-        }
-    }
-    return wxNOT_FOUND;
 }
 
 void vrViewerTOCTree::OnMouseDown(wxMouseEvent& event) {
@@ -784,6 +813,7 @@ void vrViewerTOCTree::OnItemRightDown(wxTreeEvent& event) {
     wxMenu* myMenu = CreateContextualMenu(myRenderer, m_useGroupMenu);
     wxASSERT(myMenu);
     GetControl()->PopupMenu(myMenu);
+    wxDELETE(myMenu);
     event.Skip();
 }
 
@@ -901,12 +931,18 @@ void vrViewerTOCTree::OnDragStop(wxTreeEvent& event) {
 
     wxTreeItemId myItemStart = m_dragItemID;
     wxTreeItemId myItemStop = event.GetItem();
+    m_dragItemID = wxTreeItemId();
 
     if (myItemStart == myItemStop) {
         return;
     }
 
     if (myItemStop == nullptr || !myItemStop.IsOk()) {
+        return;
+    }
+
+    // a group can't be dropped into its own content
+    if (_IsDescendant(myItemStop, myItemStart)) {
         return;
     }
 
@@ -923,8 +959,8 @@ void vrViewerTOCTree::OnDragStop(wxTreeEvent& event) {
     // drag into group
     if (myDataStop->m_itemType == vrTREEDATA_TYPE_GROUP) {
         _CopyTreeItems(myItemStart, myItemStop);
-        //_ReorderFromTree(myItemStop);
         m_tree->Delete(myItemStart);
+        _ReorderFromTree();
     }
 
     if (myDataStop->m_itemType == vrTREEDATA_TYPE_LAYER) {
@@ -934,8 +970,8 @@ void vrViewerTOCTree::OnDragStop(wxTreeEvent& event) {
             }
             return;
         }
+        // moves, deletes the origin and reorders
         _MoveLayer(myItemStart, myItemStop);
-        m_tree->Delete(myItemStart);
     }
 
     SymbologyModified();
@@ -1002,6 +1038,7 @@ bool vrViewerTOCTree::Add(int index, vrRenderer* renderer) {
     vrViewerTOCTreeData* myData = new vrViewerTOCTreeData();
     myData->m_itemType = vrTREEDATA_TYPE_LAYER;
     myData->m_checkedImgType = vrVIEWERTOC_IMAGE_CHECKED;
+    myData->m_renderer = renderer;
     int myImgStatus = vrVIEWERTOC_IMAGE_CHECKED;
     if (!renderer->GetVisible()) {
         myImgStatus = vrVIEWERTOC_IMAGE_UNCHECKED;
@@ -1030,14 +1067,11 @@ bool vrViewerTOCTree::Move(long oldpos, long newpos) {
 }
 
 bool vrViewerTOCTree::Remove(int index) {
-    // search for item text
-    wxString myItemText = GetViewerLayerManager()->GetRenderer(index)->GetLayer()->GetDisplayName().GetFullName();
-    wxTreeItemId myFound = _IndexToTree(m_rootNode, myItemText, vrTREEDATA_TYPE_LAYER);
+    // search for the item of this renderer
+    wxTreeItemId myFound = _IndexToLayerItem(index);
     if (!myFound.IsOk()) {
         wxLogError(_("Error, item %d not found!!!"), index);
         return false;
-    } else {
-        wxLogMessage("Item : %s found (index = %d) ", myItemText, index);
     }
 
     m_tree->Delete(myFound);
@@ -1068,9 +1102,8 @@ bool vrViewerTOCTree::AddGroup(const wxString& name) {
 }
 
 bool vrViewerTOCTree::SetEditStyle(int index) {
-    // search for item text
-    wxString myItemText = GetViewerLayerManager()->GetRenderer(index)->GetLayer()->GetDisplayName().GetFullName();
-    wxTreeItemId myFound = _IndexToTree(m_rootNode, myItemText, vrTREEDATA_TYPE_LAYER);
+    // search for the item of this renderer
+    wxTreeItemId myFound = _IndexToLayerItem(index);
     if (!myFound.IsOk()) {
         wxLogError(_("Error, item %d not found!!!"), index);
         return false;
@@ -1082,9 +1115,8 @@ bool vrViewerTOCTree::SetEditStyle(int index) {
 }
 
 bool vrViewerTOCTree::SetNormalStyle(int index) {
-    // search for item text
-    wxString myItemText = GetViewerLayerManager()->GetRenderer(index)->GetLayer()->GetDisplayName().GetFullName();
-    wxTreeItemId myFound = _IndexToTree(m_rootNode, myItemText, vrTREEDATA_TYPE_LAYER);
+    // search for the item of this renderer
+    wxTreeItemId myFound = _IndexToLayerItem(index);
     if (!myFound.IsOk()) {
         wxLogError(_("Error, item %d not found!!!"), index);
         return false;

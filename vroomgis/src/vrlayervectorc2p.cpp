@@ -315,38 +315,32 @@ bool vrLayerVectorC2P::GetExtent(vrRealRect& rect) {
     }
 
     OGREnvelope myExtent;
-    OGRErr extent_err = m_layer->GetExtent(&myExtent);
-    if (extent_err != OGRERR_NONE){
-        wxLogError("Error getting extent (%d)!", extent_err);
-        return false;
-    }
-
-    /*
-    wxASSERT(myExtent.IsInit() == false);
-    while (1) {
-        OGRFeature * myFeat = m_layer->GetNextFeature();
-        if (myFeat == nullptr) {
-            break;
-        }
-
-        OGRPoint *  myPt = (OGRPoint*) myFeat->GetGeometryRef();
-        wxASSERT(myPt);
-
-        // filter nodata values
-        if (wxIsSameDouble(myPt->getX(), GetNoDataValue()) &&
-            wxIsSameDouble(myPt->getY(), GetNoDataValue())){
+    if (wkbFlatten(m_layer->GetGeomType()) == wkbPoint) {
+        // dips without position are stored at (NoData, NoData): they must not be part of the extent
+        m_layer->ResetReading();
+        OGRFeature* myFeat = nullptr;
+        while ((myFeat = m_layer->GetNextFeature()) != nullptr) {
+            OGRPoint* myPt = dynamic_cast<OGRPoint*>(myFeat->GetGeometryRef());
+            if (myPt != nullptr && !myPt->IsEmpty() &&
+                !(wxIsSameDouble(myPt->getX(), GetNoDataValue()) && wxIsSameDouble(myPt->getY(), GetNoDataValue()))) {
+                myExtent.Merge(myPt->getX(), myPt->getY());
+            }
             OGRFeature::DestroyFeature(myFeat);
-            continue;
         }
+        m_layer->ResetReading();
 
-        myExtent.Merge(myPt->getX(), myPt->getY());
-        OGRFeature::DestroyFeature(myFeat);
+        if (!myExtent.IsInit()) {
+            // only NoData points: same default extent as an empty layer
+            myExtent.Merge(0.0, 0.0);
+            myExtent.Merge(1000.0, 1000.0);
+        }
+    } else {
+        OGRErr extent_err = m_layer->GetExtent(&myExtent);
+        if (extent_err != OGRERR_NONE) {
+            wxLogError("Error getting extent (%d)!", extent_err);
+            return false;
+        }
     }
-
-    if (myExtent.IsInit() == false) {
-        myExtent.Merge(0.0, 0.0);
-        myExtent.Merge(1000.0,1000.0);
-    }*/
 
     rect.SetLeftBottom(wxPoint2DDouble(myExtent.MinX, myExtent.MinY));
     rect.SetRightTop(wxPoint2DDouble(myExtent.MaxX, myExtent.MaxY));

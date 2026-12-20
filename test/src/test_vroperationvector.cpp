@@ -114,3 +114,42 @@ TEST_F(OperationVector, ProfileGeometries) {
 
     OGRFeature::DestroyFeature(myFeat);
 }
+
+TEST_F(OperationVector, ProfileInvalidInputs) {
+    // used to dereference the null geometry / raster in the constructor
+    vrOperationVectorProfiler myNoGeom(nullptr, myRaster);
+    EXPECT_FALSE(myNoGeom.IsOk());
+    EXPECT_FALSE(myNoGeom.DoProfile());
+
+    OGRFeature* myFeat = myVector->GetNextFeature(true);
+    vrOperationVectorProfiler myNoRaster(myFeat->GetGeometryRef(), nullptr);
+    EXPECT_FALSE(myNoRaster.IsOk());
+
+    // band index out of range
+    vrOperationVectorProfiler myProfiler(myFeat->GetGeometryRef(), myRaster);
+    EXPECT_FALSE(myProfiler.DoProfile(5));
+    EXPECT_FALSE(myProfiler.DoProfile(-1));
+    EXPECT_EQ(myProfiler.GetResultRef()->GetCount(), 0);
+    OGRFeature::DestroyFeature(myFeat);
+}
+
+TEST_F(OperationVector, ProfileTwiceAndResultLine) {
+    OGRFeature* myFeat = myVector->GetNextFeature(true);
+    vrOperationVectorProfiler myProfiler(myFeat->GetGeometryRef(), myRaster);
+    ASSERT_TRUE(myProfiler.DoProfile());
+    size_t myCount = myProfiler.GetResultRef()->GetCount();
+    ASSERT_GT(myCount, 0u);
+
+    // results used to be appended at each call
+    ASSERT_TRUE(myProfiler.DoProfile());
+    EXPECT_EQ(myProfiler.GetResultRef()->GetCount(), myCount);
+
+    OGRLineString myLine;
+    EXPECT_TRUE(myProfiler.GetResultLine(&myLine));
+    EXPECT_EQ((size_t)myLine.getNumPoints(), myCount);
+
+    // a point isn't a line
+    OGRPoint myPoint;
+    EXPECT_FALSE(myProfiler.GetResultLine(&myPoint));
+    OGRFeature::DestroyFeature(myFeat);
+}

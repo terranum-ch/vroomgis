@@ -102,6 +102,11 @@ void vrViewerLayerManager::InitializeExtent(const vrRealRect& extent) {
         myExtent.m_height = -myExtent.m_height;
     }
 
+    if (m_display == nullptr) {
+        wxLogError(_("No display attached, unable to set the extent."));
+        return;
+    }
+
     m_userDefinedExtent = true;
     m_computeExtentStatus = false;
 
@@ -243,6 +248,11 @@ bool vrViewerLayerManager::ZoomOut(const vrRealRect& extent) {
         return false;
     }
 
+    if (m_display == nullptr) {
+        wxLogError(_("No display attached, unable to zoom."));
+        return false;
+    }
+
     vrRealRect myFullExtent = GetDisplay()->GetCoordinate()->GetExtent();
     double DivRatio = myFullExtent.m_width / extent.m_width;
     if (DivRatio < 1.0) {
@@ -264,7 +274,10 @@ bool vrViewerLayerManager::Zoom(const vrRealRect& extent) {
         return false;
     }
 
-    wxASSERT(m_display);
+    if (m_display == nullptr) {
+        wxLogError(_("No display attached, unable to zoom."));
+        return false;
+    }
 
     // create fitted rectangle
     vrCoordinate* myCoord = m_display->GetCoordinate();
@@ -290,15 +303,26 @@ void vrViewerLayerManager::ZoomToFit(bool onlyvisible) {
 
 long vrViewerLayerManager::Select(const wxRect& extent, vrRenderer* selectlayer) {
     // make selection on this layer if not null, otherwise use selection from TOC
+    if (m_display == nullptr) {
+        wxLogError(_("No display attached, unable to select."));
+        return wxNOT_FOUND;
+    }
+
     vrRenderer* mySelectLayer = selectlayer;
     if (selectlayer == nullptr) {
+        if (m_toc == nullptr) {
+            wxLogError(_("No layer specified and no TOC to get the selected layer from."));
+            return wxNOT_FOUND;
+        }
         int myIndex = m_toc->GetSelection();
         if (myIndex == wxNOT_FOUND) {
             return wxNOT_FOUND;
         }
-        mySelectLayer = m_renderers.Item(myIndex);
+        mySelectLayer = GetRenderer(myIndex);
+        if (mySelectLayer == nullptr) {
+            return wxNOT_FOUND;
+        }
     }
-    wxASSERT(mySelectLayer);
 
     if (mySelectLayer->GetLayer()->GetType() < vrDRIVER_VECTOR_SHP ||
         mySelectLayer->GetLayer()->GetType() > vrDRIVER_VECTOR_MEMORY) {
@@ -386,17 +410,20 @@ int vrViewerLayerManager::GetCount() {
 }
 
 void vrViewerLayerManager::FreezeBegin() {
-    wxASSERT(m_toc);
     wxASSERT(!m_freezeStatus);
     m_freezeStatus = true;
-    m_toc->FreezeBegin();
+    // the TOC is optional
+    if (m_toc) {
+        m_toc->FreezeBegin();
+    }
 }
 
 void vrViewerLayerManager::FreezeEnd() {
-    wxASSERT(m_toc);
     wxASSERT(m_freezeStatus);
     m_freezeStatus = false;
-    m_toc->FreezeEnd();
+    if (m_toc) {
+        m_toc->FreezeEnd();
+    }
 
     // compute layers extent
     if (m_computeExtentStatus) {
@@ -409,6 +436,11 @@ void vrViewerLayerManager::FreezeEnd() {
 }
 
 void vrViewerLayerManager::Reload() {
+    // the display is optional: nothing to draw without it
+    if (m_display == nullptr) {
+        return;
+    }
+
     vrPerformance* myPerf = nullptr;
     if (m_perfMonitorFile.IsOk()) {
         myPerf = new vrPerformance(m_perfMonitorFile.GetFullPath(),
@@ -493,14 +525,6 @@ void vrViewerLayerManager::StopPerfMonitor() {
 }
 
 void vrViewerLayerManager::SetEngineThreaded(bool enable) {
-#ifdef __LINUX__
-    if (enable) {
-        if (wxMessageBox(_("Engine not fully compatible with Linux, vector layers will not be rendered! Continue ?"),
-                         _("Linux Problem"), wxYES_NO) == wxNO) {
-            return;
-        }
-    }
-#endif
     m_reloadThread = enable;
 }
 
@@ -588,6 +612,9 @@ bool vrViewerLayerManager::_GetLayersData(long& vectorcount) {
 }
 
 bool vrViewerLayerManager::_GetLayersExtent(bool onlyvisible) {
+    if (m_display == nullptr) {
+        return false;
+    }
     vrCoordinate* myCoordinate = m_display->GetCoordinate();
     wxASSERT(myCoordinate);
 
