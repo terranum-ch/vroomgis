@@ -116,3 +116,53 @@ TEST(RealRect, OutsideIntersectBottom) {
     vrRealRect myResult = myRectWnd.Intersect(myRectImg);
     EXPECT_FALSE(myResult.IsOk());
 }
+
+TEST(RealRect, IntersectPositiveHeight) {
+    vrRealRect myRectWnd(0, 0, 4000, 1000);
+    vrRealRect myRectImg(2000, 500, 3000, 1500);
+
+    vrRealRect myResult(2000, 500, 2000, 500);
+
+    vrRealRect myIntersect = myRectWnd.Intersect(myRectImg);
+    EXPECT_TRUE(myIntersect.IsOk());
+    EXPECT_TRUE(myIntersect == myResult);
+}
+
+TEST(RealRect, IntersectPositiveHeightInside) {
+    vrRealRect myRectWnd(0, 0, 4000, 1000);
+    vrRealRect myRectImg(1000, 200, 2000, 600);
+
+    vrRealRect myIntersect = myRectWnd.Intersect(myRectImg);
+    EXPECT_TRUE(myIntersect.IsOk());
+    EXPECT_TRUE(myIntersect == myRectImg);
+}
+
+TEST(RealRect, OutsideIntersectPositiveHeight) {
+    vrRealRect myRectWnd(0, 0, 10, 10);
+    vrRealRect myRectImg(5, 20, 10, 10);
+
+    vrRealRect myResult = myRectWnd.Intersect(myRectImg);
+    EXPECT_FALSE(myResult.IsOk());
+}
+
+TEST(RealRect, UnionNegativeHeight) {
+    vrRealRect myRect1(0, 1000, 2000, -1000);
+    vrRealRect myRect2(1000, 2000, 3000, -1500);
+
+    vrRealRect myResult(0, 2000, 4000, -2000);
+
+    vrRealRect myUnion = myRect1.Union(myRect2);
+    EXPECT_TRUE(myUnion.IsOk());
+    EXPECT_TRUE(myUnion == myResult);
+}
+
+TEST(RealRect, UnionPositiveHeight) {
+    vrRealRect myRect1(0, 0, 2000, 1000);
+    vrRealRect myRect2(1000, 500, 3000, 1500);
+
+    vrRealRect myResult(0, 0, 4000, 2000);
+
+    vrRealRect myUnion = myRect1.Union(myRect2);
+    EXPECT_TRUE(myUnion.IsOk());
+    EXPECT_TRUE(myUnion == myResult);
+}

@@ -58,8 +58,9 @@ vrRealRect vrRealRect::Intersect(const vrRealRect& rect1) {
         return myIntersect;
     }
 
-    if (top < bottom) {
-        // invalid rect (negative height)
+    // invalid rect (height sign inverted): with a negative height the top is above the bottom (top >= bottom),
+    // with a positive height the top is below the bottom (top <= bottom).
+    if ((m_height < 0 && top < bottom) || (m_height >= 0 && top > bottom)) {
         return myIntersect;
     }
 
@@ -90,8 +91,9 @@ vrRealRect vrRealRect::Union(const wxRect2DDouble& rect) {
         return myUnion;
     }
 
-    if (top < bottom) {
-        // invalid rect (negative height)
+    // invalid rect (height sign inverted): with a negative height the top is above the bottom (top >= bottom),
+    // with a positive height the top is below the bottom (top <= bottom).
+    if ((m_height < 0 && top < bottom) || (m_height >= 0 && top > bottom)) {
         return myUnion;
     }
 
