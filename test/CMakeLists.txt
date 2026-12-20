@@ -29,6 +29,7 @@ set(src_tests
         "src/test_vrrenderc2pdips.cpp"
         "src/test_vrrenderer.cpp"
         "src/test_vrrubberband.cpp"
+        "src/test_vrshapeeditor.cpp"
         "src/test_vrviewerlayermanager.cpp"
 )
 

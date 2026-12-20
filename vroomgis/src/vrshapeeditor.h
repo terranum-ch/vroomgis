@@ -130,6 +130,10 @@ class vrShapeEditorLine : public vrShapeEditor {
  @date 02 avril 2012
  *****************************************************************************************/
 class vrShapeEditorPolygon : public vrShapeEditorLine {
+  private:
+    // polygon built from the edited line by GetGeometryRef(), owned by the editor
+    OGRGeometry* m_polygon;
+
   public:
     vrShapeEditorPolygon(vrViewerDisplay* display);
 

@@ -89,6 +89,7 @@ class vrLayerRasterGDAL : public vrLayerRaster {
     double m_oneBandMax;
     double m_oneBandNoData;
     bool m_oneBandHasNoData;  // false: the band has no NoData value, m_oneBandNoData is meaningless
+    bool m_oneBandHasStat;    // true once min / max were read or computed (0 is a valid min or max)
 
     bool _Close();
 

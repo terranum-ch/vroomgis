@@ -48,6 +48,7 @@ bool vrLayerRasterGDAL::_Close() {
     m_oneBandMax = 0;
     m_oneBandNoData = 0;
     m_oneBandHasNoData = false;
+    m_oneBandHasStat = false;
 
     if (m_dataset == nullptr) {
         return false;
@@ -172,18 +173,24 @@ bool vrLayerRasterGDAL::_GetRasterData(unsigned char** imgdata, const wxSize& ou
         return false;
     }
 
-    // create array for image data (RGBRGBRGB...)
+    if (myRasterCount < 1) {
+        wxLogError("Raster %s has no band", m_fileName.GetFullName());
+        return false;
+    }
+
+    // create array for image data (RGBRGBRGB...). Initialized, so that no part of the image is left undefined.
     unsigned int myimgLen = outimgpxsize.GetWidth() * outimgpxsize.GetHeight() * 3;
-    *imgdata = (unsigned char*)malloc(myimgLen);
+    *imgdata = (unsigned char*)calloc(myimgLen, 1);
     if (*imgdata == nullptr) {
         wxLogError("Image creation failed, out of memory");
         return false;
     }
 
     //
-    // one band is either a palette based image, or greyscale
+    // one band is either a palette based image, or greyscale. With two bands (e.g. grey + alpha), only the first
+    // band is displayed, as for one band.
     //
-    if (myRasterCount == 1) {
+    if (myRasterCount <= 2) {
         double myRange = 0;
         GDALDataType myDataType;
         int myScanSize = 0;
@@ -226,7 +233,12 @@ bool vrLayerRasterGDAL::_GetRasterData(unsigned char** imgdata, const wxSize& ou
                 for (unsigned char* data = *imgdata; data != (*imgdata + myimgLen); data += 3) {
                     unsigned short int val = *((unsigned short int*)data);
                     const GDALColorEntry* color = pal->GetColorEntry(val);
-                    if (pal_interp == GPI_Gray) {
+                    if (color == nullptr) {
+                        // index outside the colour table (e.g. NoData): white, as NoData for greyscale images
+                        *(data + 0) = 255;
+                        *(data + 1) = 255;
+                        *(data + 2) = 255;
+                    } else if (pal_interp == GPI_Gray) {
                         *(data + 0) = color->c1;
                         *(data + 1) = color->c1;
                         *(data + 2) = color->c1;
@@ -325,9 +337,6 @@ bool vrLayerRasterGDAL::_GetRasterData(unsigned char** imgdata, const wxSize& ou
             GDALRasterBand* band = m_dataset->GetRasterBand(i);
 
             switch (band->GetColorInterpretation()) {
-                case GCI_Undefined:
-                    offs = i - 1;
-                    break;
                 case GCI_RedBand:
                     offs = 0;
                     break;
@@ -338,7 +347,9 @@ bool vrLayerRasterGDAL::_GetRasterData(unsigned char** imgdata, const wxSize& ou
                     offs = 2;
                     break;
                 default:
-                    offs = -1;
+                    // undefined or other interpretation (gray, alpha...): use the band position, otherwise this
+                    // channel would never be filled
+                    offs = i - 1;
                     break;
             }
 
@@ -480,6 +491,7 @@ bool vrLayerRasterGDAL::_ComputeStat() {
     m_oneBandMax = 0;
     m_oneBandNoData = 0;
     m_oneBandHasNoData = false;
+    m_oneBandHasStat = false;
 
     GDALRasterBand* myRasterBand = m_dataset->GetRasterBand(1);
     m_oneBandMin = myRasterBand->GetMinimum(&bResultMin);
@@ -491,6 +503,7 @@ bool vrLayerRasterGDAL::_ComputeStat() {
     }
 
     if (bResultMin == 1 && bResultMax == 1) {
+        m_oneBandHasStat = true;
         return true;
     }
 
@@ -500,11 +513,13 @@ bool vrLayerRasterGDAL::_ComputeStat() {
                      m_fileName.GetFullName());
         return false;
     }
+    m_oneBandHasStat = true;
     return true;
 }
 
 bool vrLayerRasterGDAL::_HasStat() {
-    return !(m_oneBandMin == 0 || m_oneBandMax == 0);
+    // don't test min / max against 0: 0 is a valid value (e.g. 0 - 255 images)
+    return m_oneBandHasStat;
 }
 
 bool vrLayerRasterGDAL::_HasExtent() {
@@ -609,6 +624,7 @@ vrLayerRasterGDAL::vrLayerRasterGDAL() {
     m_oneBandMax = 0;
     m_oneBandNoData = 0;
     m_oneBandHasNoData = false;
+    m_oneBandHasStat = false;
 }
 
 vrLayerRasterGDAL::~vrLayerRasterGDAL() {
@@ -701,12 +717,19 @@ bool vrLayerRasterGDAL::GetDataThread(wxImage* bmp, const vrRealRect& coord, dou
     // user transparency
     int myUserTransparency = 255 - (render->GetTransparency() * 255 / 100);
     if (myUserTransparency != 255) {
+        // without NoData mask, the image has no alpha channel yet: create it (as in GetData()), otherwise
+        // row.Alpha() dereferences a null alpha buffer
+        bool bTransparancyAdded = false;
+        if (!myImg.HasAlpha()) {
+            myImg.SetAlpha();
+            bTransparancyAdded = true;
+        }
         wxImagePixelData data(myImg);
         wxImagePixelData::Iterator row(data);
         for (int y = 0; y < myImgPos.GetHeight(); y++) {
             wxImagePixelData::Iterator col = row;
             for (int x = 0; x < myImgPos.GetWidth(); x++, ++row) {
-                if (row.Alpha() != 0) {
+                if (bTransparancyAdded || row.Alpha() != 0) {
                     row.Alpha() = myUserTransparency;
                 }
             }
@@ -748,14 +771,13 @@ bool vrLayerRasterGDAL::GetDataThread(wxImage* bmp, const vrRealRect& coord, dou
     }
     bmp->SetAlpha(alphachar, false);
 
+    // clip the drawn area to the bitmap
     if (myImgPos.GetHeight() + myImgPos.GetY() > bmp->GetHeight()) {
-        myImgPos.height = bmp->GetHeight() - bmp->GetHeight();
-        // wxLogMessage("Height wasn't correct... saving situation");
+        myImgPos.height = bmp->GetHeight() - myImgPos.GetY();
     }
 
     if (myImgPos.GetWidth() + myImgPos.GetX() > bmp->GetWidth()) {
-        myImgPos.width = bmp->GetWidth() - bmp->GetWidth();
-        // wxLogMessage("Width wasn't correct... saving situation");
+        myImgPos.width = bmp->GetWidth() - myImgPos.GetX();
     }
 
     wxASSERT(myImgPos.GetWidth() + myImgPos.GetX() <= bmp->GetWidth());

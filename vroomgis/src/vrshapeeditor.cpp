@@ -177,12 +177,30 @@ void vrShapeEditorLine::ViewChanged() {
 vrShapeEditorPolygon::vrShapeEditorPolygon(vrViewerDisplay* display)
     : vrShapeEditorLine(display) {
     m_type = vrSHAPEEDITOR_TYPE_POLYGON;
+    m_polygon = nullptr;
 }
 
-vrShapeEditorPolygon::~vrShapeEditorPolygon() {}
+vrShapeEditorPolygon::~vrShapeEditorPolygon() {
+    if (m_polygon != nullptr) {
+        OGRGeometryFactory::destroyGeometry(m_polygon);
+        m_polygon = nullptr;
+    }
+}
 
+/**
+ * @brief Returns the polygon built from the edited vertices.
+ *
+ * As for the other editors, the returned geometry is owned by the editor (don't delete it): it stays valid until
+ * the next call or the destruction of the editor. The edited line is kept, so vertices can still be added.
+ * @return The polygon, or nullptr if there are less than 3 vertices.
+ */
 OGRGeometry* vrShapeEditorPolygon::GetGeometryRef() {
     wxASSERT(m_geometry);
+    if (m_polygon != nullptr) {
+        OGRGeometryFactory::destroyGeometry(m_polygon);
+        m_polygon = nullptr;
+    }
+
     // m_geometry is an OGRLineString (created by vrShapeEditorLine). It cannot simply be
     // cast to OGRLinearRing: recent GDAL versions check the real type in addRing() and
     // refuse it ("Wrong curve type. Expected LINEARRING."). Copy the points into a real ring.
@@ -201,9 +219,8 @@ OGRGeometry* vrShapeEditorPolygon::GetGeometryRef() {
     OGRPolygon* myPolygonGeom = (OGRPolygon*)myGeom;
     myPolygonGeom->addRing(&myRing);
     myPolygonGeom->closeRings();
-    OGRGeometryFactory::destroyGeometry(m_geometry);
-    m_geometry = nullptr;
-    return myGeom;
+    m_polygon = myGeom;
+    return m_polygon;
 }
 
 void vrShapeEditorPolygon::ViewChanged() {

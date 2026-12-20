@@ -17,6 +17,7 @@
 
 #include <gtest/gtest.h>
 
+#include <functional>
 #include <limits>
 
 #include "test_param.h"  //for test parameters
@@ -24,6 +25,8 @@
 #include "vrlayermanager.h"
 #include "vrlayerraster.h"
 #include "vrlayervector.h"
+#include "vrrealrect.h"
+#include "vrrender.h"
 
 class LayerRasterGDAL : public ::testing::Test {
     friend class vrLayerRasterGDAL;
@@ -215,4 +218,170 @@ TEST_F(PixelValueGDAL, NaNNoDataValue) {
 
     EXPECT_DOUBLE_EQ(Value(myLayer, 2.5, 3.5), -1);
     EXPECT_DOUBLE_EQ(Value(myLayer, 3.5, 3.5), 1030);
+}
+
+// Byte rasters of 10 x 5 pixels of 1 x 1, upper left corner at (0, 5), drawn on a bitmap of the same size: each
+// raster pixel gives one bitmap pixel.
+class RasterDrawGDAL : public ::testing::Test {
+  protected:
+    wxArrayString m_files;
+
+    void SetUp() override {
+        GDALAllRegister();
+        wxFileName::Mkdir(g_TestPathOutput, wxS_DIR_DEFAULT, wxPATH_MKDIR_FULL);
+    }
+
+    void TearDown() override {
+        for (unsigned int i = 0; i < m_files.GetCount(); i++) {
+            GDALDeleteDataset(nullptr, m_files[i].mb_str(wxConvUTF8));
+        }
+    }
+
+    // value(band, col, row) gives the pixel values. Returns the file name.
+    wxFileName CreateTiff(const wxString& name, int bands, std::function<GByte(int, int, int)> value,
+                          char** options = nullptr) {
+        wxFileName myFileName(g_TestPathOutput, name);
+        GDALDriver* myDriver = GetGDALDriverManager()->GetDriverByName("GTiff");
+        GDALDataset* myDataset =
+            myDriver->Create(myFileName.GetFullPath().mb_str(wxConvUTF8), 10, 5, bands, GDT_Byte, options);
+        EXPECT_TRUE(myDataset != nullptr);
+        double myGeoTransform[6] = {0.0, 1.0, 0.0, 5.0, 0.0, -1.0};
+        myDataset->SetGeoTransform(myGeoTransform);
+        for (int b = 1; b <= bands; b++) {
+            GByte myValues[5 * 10];
+            for (int row = 0; row < 5; row++) {
+                for (int col = 0; col < 10; col++) {
+                    myValues[row * 10 + col] = value(b, col, row);
+                }
+            }
+            EXPECT_EQ(myDataset->GetRasterBand(b)->RasterIO(GF_Write, 0, 0, 10, 5, myValues, 10, 5, GDT_Byte, 0, 0),
+                      CE_None);
+        }
+        GDALClose(myDataset);
+        m_files.Add(myFileName.GetFullPath());
+        return myFileName;
+    }
+
+    // draws the layer on a blue bitmap
+    wxImage Draw(vrLayerRasterGDAL& layer, int transparency = 0) {
+        wxBitmap myBmp(10, 5);
+        {
+            wxMemoryDC myDC(myBmp);
+            myDC.SetBackground(*wxBLUE_BRUSH);
+            myDC.Clear();
+        }
+        vrRenderRaster myRender;
+        myRender.SetTransparency(transparency);
+        EXPECT_TRUE(layer.GetData(&myBmp, vrRealRect(0, 5, 10, -5), 1.0, &myRender));
+        return myBmp.ConvertToImage();
+    }
+};
+
+TEST_F(RasterDrawGDAL, TwoBands) {
+    // band 1: grey values 0 to 180, band 2 (e.g. alpha) ignored
+    wxFileName myFileName = CreateTiff("twobands.tif", 2, [](int band, int col, int row) {
+        return static_cast<GByte>(band == 1 ? 20 * col : 255);
+    });
+    vrLayerRasterGDAL myLayer;
+    ASSERT_TRUE(myLayer.Open(myFileName, false));
+    wxImage myImg = Draw(myLayer);
+
+    // stretched from min (0) to max (180): first column black, last column white (used to be undefined memory)
+    for (int row = 0; row < 5; row++) {
+        EXPECT_EQ(myImg.GetRed(0, row), 0);
+        EXPECT_EQ(myImg.GetRed(9, row), 255);
+        for (int col = 0; col < 10; col++) {
+            EXPECT_EQ(myImg.GetRed(col, row), myImg.GetGreen(col, row));
+            EXPECT_EQ(myImg.GetRed(col, row), myImg.GetBlue(col, row));
+        }
+    }
+}
+
+TEST_F(RasterDrawGDAL, ThreeBandsWithoutRGBInterpretation) {
+    // PHOTOMETRIC=MINISBLACK: band 1 is "gray", bands 2 and 3 are "undefined". Band 1 used to be skipped, leaving
+    // the red channel undefined.
+    char** myOptions = CSLSetNameValue(nullptr, "PHOTOMETRIC", "MINISBLACK");
+    wxFileName myFileName = CreateTiff(
+        "threebands.tif", 3, [](int band, int col, int row) { return static_cast<GByte>(band == 1 ? 200 : 150 / (band - 1)); },
+        myOptions);
+    CSLDestroy(myOptions);
+    vrLayerRasterGDAL myLayer;
+    ASSERT_TRUE(myLayer.Open(myFileName, false));
+    ASSERT_EQ(myLayer.m_dataset->GetRasterBand(1)->GetColorInterpretation(), GCI_GrayIndex);
+
+    wxImage myImg = Draw(myLayer);
+    EXPECT_EQ(myImg.GetRed(4, 2), 200);
+    EXPECT_EQ(myImg.GetGreen(4, 2), 150);
+    EXPECT_EQ(myImg.GetBlue(4, 2), 75);
+}
+
+TEST_F(RasterDrawGDAL, PaletteIndexOutsideColourTable) {
+    // columns 0 - 4: index 1 (green), columns 5 - 9: index 5, outside the 2 entries table
+    wxFileName myTiff = CreateTiff("palette.tif", 1, [](int band, int col, int row) {
+        return static_cast<GByte>(col < 5 ? 1 : 5);
+    });
+
+    // a VRT keeps the colour table as is (a GeoTIFF would extend it to 256 entries)
+    wxFileName myVrt(g_TestPathOutput, "palette.vrt");
+    GDALDataset* mySource = (GDALDataset*)GDALOpen(myTiff.GetFullPath().mb_str(wxConvUTF8), GA_ReadOnly);
+    ASSERT_TRUE(mySource != nullptr);
+    GDALDataset* myVrtDataset = GetGDALDriverManager()->GetDriverByName("VRT")->CreateCopy(
+        myVrt.GetFullPath().mb_str(wxConvUTF8), mySource, FALSE, nullptr, nullptr, nullptr);
+    ASSERT_TRUE(myVrtDataset != nullptr);
+    m_files.Add(myVrt.GetFullPath());
+    GDALColorTable myTable;
+    GDALColorEntry myRed = {255, 0, 0, 255};
+    GDALColorEntry myGreen = {0, 255, 0, 255};
+    myTable.SetColorEntry(0, &myRed);
+    myTable.SetColorEntry(1, &myGreen);
+    myVrtDataset->GetRasterBand(1)->SetColorInterpretation(GCI_PaletteIndex);
+    myVrtDataset->GetRasterBand(1)->SetColorTable(&myTable);
+    // the VRT references the source: close it first
+    GDALClose(myVrtDataset);
+    GDALClose(mySource);
+
+    vrLayerRasterGDAL myLayer;
+    ASSERT_TRUE(myLayer.Open(myVrt, false));
+    ASSERT_EQ(myLayer.m_dataset->GetRasterBand(1)->GetColorTable()->GetColorEntryCount(), 2);
+
+    // used to dereference a null colour entry
+    wxImage myImg = Draw(myLayer);
+    EXPECT_EQ(myImg.GetRed(2, 2), 0);
+    EXPECT_EQ(myImg.GetGreen(2, 2), 255);
+    EXPECT_EQ(myImg.GetBlue(2, 2), 0);
+    // outside the colour table: white
+    EXPECT_EQ(myImg.GetRed(7, 2), 255);
+    EXPECT_EQ(myImg.GetGreen(7, 2), 255);
+    EXPECT_EQ(myImg.GetBlue(7, 2), 255);
+}
+
+TEST_F(RasterDrawGDAL, StatisticsWithMinimumZero) {
+    wxFileName myFileName = CreateTiff("minzero.tif", 1, [](int band, int col, int row) {
+        return static_cast<GByte>(10 * col);
+    });
+    vrLayerRasterGDAL myLayer;
+    ASSERT_TRUE(myLayer.Open(myFileName, false));
+    EXPECT_FALSE(myLayer._HasStat());
+
+    Draw(myLayer);
+    // a minimum of 0 is valid: statistics are kept (they used to be computed again at each drawing)
+    EXPECT_TRUE(myLayer._HasStat());
+    EXPECT_DOUBLE_EQ(myLayer.m_oneBandMin, 0.0);
+    EXPECT_DOUBLE_EQ(myLayer.m_oneBandMax, 90.0);
+}
+
+TEST_F(RasterDrawGDAL, ThreadedDrawWithTransparency) {
+    // no NoData: the image has no alpha channel
+    wxFileName myFileName = CreateTiff("thread.tif", 1, [](int band, int col, int row) {
+        return static_cast<GByte>(10 * col);
+    });
+    vrLayerRasterGDAL myLayer;
+    ASSERT_TRUE(myLayer.Open(myFileName, false));
+
+    vrRenderRaster myRender;
+    myRender.SetTransparency(50);
+    wxImage myImg(10, 5);
+    // used to write into a null alpha buffer
+    EXPECT_TRUE(myLayer.GetDataThread(&myImg, vrRealRect(0, 5, 10, -5), 1.0, &myRender));
+    EXPECT_TRUE(myImg.IsOk());
 }

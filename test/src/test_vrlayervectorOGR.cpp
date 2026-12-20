@@ -20,6 +20,8 @@
 #include "test_param.h"  //for test parameters
 #include "vrlayermanager.h"
 #include "vrlayervector.h"
+#include "vrrealrect.h"
+#include "vrrender.h"
 
 class LayerVectorOGR : public ::testing::Test {
     void SetUp() override {
@@ -124,4 +126,41 @@ TEST_F(LayerVectorOGR, GettingNextGeometry) {
     }
     wxLogMessage("%d feature readed", iCount);
     EXPECT_EQ(iCount, 45);
+}
+
+// Shapefile whose first feature has no geometry, followed by a point at (5, 5)
+TEST_F(LayerVectorOGR, FeatureWithoutGeometry) {
+    wxFileName::Mkdir(g_TestPathOutput, wxS_DIR_DEFAULT, wxPATH_MKDIR_FULL);
+    wxFileName myFileName(g_TestPathOutput, "nullgeometry.shp");
+    GDALDriver* myDriver = GetGDALDriverManager()->GetDriverByName("ESRI Shapefile");
+    ASSERT_TRUE(myDriver != nullptr);
+    if (myFileName.Exists()) {
+        myDriver->Delete(myFileName.GetFullPath().mb_str(wxConvUTF8));
+    }
+
+    {
+        vrLayerVectorOGR myLayer;
+        ASSERT_TRUE(myLayer.Create(myFileName, wkbPoint));
+        EXPECT_NE(myLayer.AddFeature(nullptr), wxNOT_FOUND);
+        OGRPoint myPoint(5, 5);
+        EXPECT_NE(myLayer.AddFeature(&myPoint), wxNOT_FOUND);
+    }
+
+    {
+        vrLayerVectorOGR myLayer;
+        ASSERT_TRUE(myLayer.Open(myFileName, false));
+        EXPECT_EQ(myLayer.GetFeatureCount(false), 2);
+
+        // the geometry type comes from the first feature having a geometry (used to crash on the first feature)
+        EXPECT_EQ(wkbFlatten(myLayer.GetGeometryType()), wkbPoint);
+
+        // drawing skips the feature without geometry (used to crash) and draws the point
+        vrRenderVector myRender;
+        wxBitmap myBmp(100, 100);
+        vrRealRect myExtent(0, 10, 10, -10);
+        EXPECT_TRUE(myLayer.GetData(&myBmp, myExtent, 0.1, &myRender));
+        EXPECT_EQ(myLayer.GetObjectDrawn(), 1);
+    }
+
+    myDriver->Delete(myFileName.GetFullPath().mb_str(wxConvUTF8));
 }

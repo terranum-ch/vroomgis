@@ -141,17 +141,23 @@ OGRwkbGeometryType vrLayerVector::GetGeometryType() {
         return wkbUnknown;
     }
 
-    // OGRFeature * myFeature = m_layer->GetFeature(0);
+    // use the first feature having a geometry (features without geometry are allowed)
     m_layer->ResetReading();
-    OGRFeature* myFeature = m_layer->GetNextFeature();
-    m_layer->ResetReading();
-    if (myFeature == nullptr) {
-        wxLogMessage("Unable to get geometry from feature with fid %d", 0);
-        return wkbUnknown;
+    OGRFeature* myFeature = nullptr;
+    while ((myFeature = m_layer->GetNextFeature()) != nullptr) {
+        OGRGeometry* myGeometry = myFeature->GetGeometryRef();
+        if (myGeometry != nullptr) {
+            m_geometryType = myGeometry->getGeometryType();
+            OGRFeature::DestroyFeature(myFeature);
+            break;
+        }
+        OGRFeature::DestroyFeature(myFeature);
     }
+    m_layer->ResetReading();
 
-    m_geometryType = myFeature->GetGeometryRef()->getGeometryType();
-    OGRFeature::DestroyFeature(myFeature);
+    if (m_geometryType == wkbUnknown) {
+        wxLogMessage("Unable to get the geometry type, no feature with a geometry");
+    }
     return m_geometryType;
 }
 
@@ -624,6 +630,13 @@ bool vrLayerVectorOGR::GetData(wxBitmap* bmp, const vrRealRect& coord, double px
         }
 
         if (IsFeatureHidden(myFeat->GetFID())) {
+            OGRFeature::DestroyFeature(myFeat);
+            myFeat = nullptr;
+            continue;
+        }
+
+        // features without geometry are allowed, there is nothing to draw
+        if (myFeat->GetGeometryRef() == nullptr) {
             OGRFeature::DestroyFeature(myFeat);
             myFeat = nullptr;
             continue;
