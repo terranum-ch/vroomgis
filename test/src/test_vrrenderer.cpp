@@ -20,8 +20,11 @@
 #include "test_param.h"
 #include "vrlabel.h"
 #include "vrlayermanager.h"
+#include "vrlayervectorc2p.h"
+#include "vrrealrect.h"
 #include "vrrender.h"
 #include "vrrenderer.h"
+#include "vrrendervectorc2p.h"
 
 class Renderer : public ::testing::Test {
   protected:
@@ -61,4 +64,85 @@ TEST_F(Renderer, RenderCreate) {
 
     // ok
     vrRenderer myRenderer(m_LayerShp, myRenderVector);
+}
+
+// C2P project (SQLite) with three point layers. Layers 0 (dips) and 1 (polygons) have a dedicated render,
+// layer 2 has none: the renderer must still get a valid default render.
+class RendererC2P : public ::testing::Test {
+  protected:
+    wxFileName m_fileName;
+
+    void SetUp() override {
+        GDALAllRegister();
+        wxFileName::Mkdir(g_TestPathOutput, wxS_DIR_DEFAULT, wxPATH_MKDIR_FULL);
+        m_fileName = wxFileName(g_TestPathOutput, "renderer_layers.c2p");
+        if (m_fileName.Exists()) {
+            wxRemoveFile(m_fileName.GetFullPath());
+        }
+
+        GDALDriver* myDriver = GetGDALDriverManager()->GetDriverByName("SQLite");
+        ASSERT_TRUE(myDriver != nullptr);
+        GDALDataset* myDataset = myDriver->Create(m_fileName.GetFullPath().mb_str(wxConvUTF8), 0, 0, 0, GDT_Unknown,
+                                                  nullptr);
+        ASSERT_TRUE(myDataset != nullptr);
+        const char* myLayerNames[] = {"CT_DIP", "CT_POLYGON", "CT_OTHER"};
+        for (const char* myName : myLayerNames) {
+            OGRLayer* myLayer = myDataset->CreateLayer(myName, nullptr, wkbPoint, nullptr);
+            ASSERT_TRUE(myLayer != nullptr);
+            OGRFeature* myFeature = OGRFeature::CreateFeature(myLayer->GetLayerDefn());
+            OGRPoint myPoint(5, 5);
+            myFeature->SetGeometry(&myPoint);
+            ASSERT_EQ(myLayer->CreateFeature(myFeature), OGRERR_NONE);
+            OGRFeature::DestroyFeature(myFeature);
+        }
+        GDALClose(myDataset);
+    }
+
+    void TearDown() override {
+        wxRemoveFile(m_fileName.GetFullPath());
+    }
+
+    // file name with the layer number in the extension, as expected by vrLayerVectorC2P::Open
+    wxFileName LayerFileName(int layerindex) {
+        return wxFileName(g_TestPathOutput, wxString::Format("renderer_layers.c2p %d", layerindex));
+    }
+};
+
+TEST_F(RendererC2P, DefaultRenderForEachLayerType) {
+    vrLayerVectorC2P myDips;
+    ASSERT_TRUE(myDips.Open(LayerFileName(0)));
+    vrRenderer myDipsRenderer(&myDips);
+    ASSERT_TRUE(myDipsRenderer.GetRender() != nullptr);
+    EXPECT_EQ(myDipsRenderer.GetRender()->GetType(), vrRENDER_VECTOR_C2P_DIPS);
+
+    vrLayerVectorC2P myPolygons;
+    ASSERT_TRUE(myPolygons.Open(LayerFileName(1)));
+    vrRenderer myPolyRenderer(&myPolygons);
+    ASSERT_TRUE(myPolyRenderer.GetRender() != nullptr);
+    EXPECT_EQ(myPolyRenderer.GetRender()->GetType(), vrRENDER_VECTOR_C2P_POLY);
+}
+
+TEST_F(RendererC2P, UnsupportedLayerTypeGetsDefaultRender) {
+    vrLayerVectorC2P myLayer;
+    ASSERT_TRUE(myLayer.Open(LayerFileName(2)));
+    EXPECT_EQ(myLayer.GetActiveLayerType(), 2);
+
+    // m_render used to be left uninitialized here, and deleted by the destructor
+    vrRenderer myRenderer(&myLayer);
+    ASSERT_TRUE(myRenderer.GetRender() != nullptr);
+    EXPECT_EQ(myRenderer.GetRender()->GetType(), vrRENDER_VECTOR);
+    EXPECT_TRUE(myRenderer.GetLabel() != nullptr);
+}
+
+TEST_F(RendererC2P, DrawUnsupportedLayerTypeDoesNotCrash) {
+    vrLayerVectorC2P myLayer;
+    ASSERT_TRUE(myLayer.Open(LayerFileName(2)));
+    vrRenderer myRenderer(&myLayer);
+
+    // the point is drawn through vrLayerVectorC2P::_DrawPoint, which must not cast the default vector render
+    // into a dips render
+    wxBitmap myBmp(100, 100);
+    vrRealRect myExtent(0, 10, 10, -10);
+    EXPECT_TRUE(myLayer.GetData(&myBmp, myExtent, 0.1, myRenderer.GetRender(), myRenderer.GetLabel()));
+    EXPECT_EQ(myLayer.GetObjectDrawn(), 0);
 }

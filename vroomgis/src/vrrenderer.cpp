@@ -106,6 +106,8 @@ bool vrRenderer::_IsCorrectRender() {
 vrRenderer::vrRenderer(vrLayer* layer, vrRender* render, vrLabel* label) {
     wxASSERT(layer);
     m_layer = layer;
+    m_render = nullptr;
+    m_label = nullptr;
 
     // setting visible status on true
     SetVisible(true);
@@ -146,7 +148,12 @@ vrRenderer::vrRenderer(vrLayer* layer, vrRender* render, vrLabel* label) {
                 } else if (myLayerType == CT_POLYGON) {
                     m_render = new vrRenderVectorC2PPoly();
                 } else {
-                    wxLogError(_("Unsupported geometry type: %d"), myLayerType);
+                    // GetActiveLayerType() is the layer index (".c2p 2" opens layer 2): only 0 (dips) and
+                    // 1 (polygons) have a dedicated render. Fall back to a generic vector render, so that
+                    // m_render is never left uninitialized.
+                    wxLogError(_("Unsupported C2P layer type: %d, using a default vector render"),
+                               (int)myLayerType);
+                    m_render = new vrRenderVector();
                 }
             } break;
 

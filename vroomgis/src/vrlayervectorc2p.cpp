@@ -22,7 +22,10 @@
 
 void vrLayerVectorC2P::_DrawPoint(wxDC* dc, OGRFeature* feature, OGRGeometry* geometry, const wxRect2DDouble& coord,
                                   const vrRender* render, vrLabel* label, double pxsize) {
-    wxASSERT(render->GetType() == vrRENDER_VECTOR_C2P_DIPS);
+    // dips can only be drawn with a dips render (a default vector render is used for unsupported layer types)
+    if (render->GetType() != vrRENDER_VECTOR_C2P_DIPS) {
+        return;
+    }
     vrRenderVectorC2PDips* myRender = (vrRenderVectorC2PDips*)render;
     const int myDipWidth = myRender->GetDipWidth();
     wxPen myDefaultPen(myRender->GetDipColour(0), myRender->GetSize());
@@ -116,6 +119,11 @@ void vrLayerVectorC2P::_DrawPoint(wxDC* dc, OGRFeature* feature, OGRGeometry* ge
 
 void vrLayerVectorC2P::_DrawPolygon(wxDC* dc, OGRFeature* feature, OGRGeometry* geometry, const wxRect2DDouble& coord,
                                     const vrRender* render, vrLabel* label, double pxsize) {
+    // C2P polygons can only be drawn with a C2P polygon render (a default vector render is used for
+    // unsupported layer types)
+    if (render->GetType() != vrRENDER_VECTOR_C2P_POLY) {
+        return;
+    }
     OGRPolygon* myPolygon = (OGRPolygon*)geometry;
     int iNumRing = myPolygon->getNumInteriorRings() + 1;
 
@@ -163,7 +171,6 @@ void vrLayerVectorC2P::_DrawPolygon(wxDC* dc, OGRFeature* feature, OGRGeometry* 
     }
 
     // Brush and Pen
-    wxASSERT(render->GetType() == vrRENDER_VECTOR_C2P_POLY);
     vrRenderVectorC2PPoly* myRender = (vrRenderVectorC2PPoly*)render;
     wxPen myPen(myRender->GetColorPen(), myRender->GetSize());
     wxPen mySelPen(myRender->GetSelectionColour(), myRender->GetSize());
