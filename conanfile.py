@@ -3,19 +3,10 @@ from conan.tools.cmake import CMake, CMakeToolchain, cmake_layout
 
 
 class vroomgis(ConanFile):
-    name = "anote"
-    version = "1.2"
+    name = "vroomgis"
+    version = "1.1"
     settings = "os", "compiler", "build_type", "arch"
     generators = "CMakeDeps"
-
-    # requires = [
-    #     "wxwidgets/3.3.3",
-    #     "gdal/3.10.3@terranum-conan+gdal/stable",
-    #     "libdeflate/1.19",
-    #     "proj/9.3.1",
-    #     "libtiff/4.7.0",
-    #     "sqlite3/3.45.0",
-    # ]
 
     options = {
         "build_tests": [True, False],
@@ -24,9 +15,8 @@ class vroomgis(ConanFile):
     default_options = {
         "build_tests": True,
         "build_apps": True,
-        "libmount/*:shared": True, # sinon conflit avec libgdal
+        "libmount/*:shared": True,  # sinon conflit avec libgdal
     }
-
 
     def requirements(self):
         self.requires("wxwidgets/3.3.4")
