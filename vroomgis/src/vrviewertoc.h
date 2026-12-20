@@ -108,7 +108,8 @@ inline const bool vrViewerTOC::IsFreezed() const {
 /************************************ vrViewerTOCList **********************************************/
 class vrViewerTOCList : public vrViewerTOC {
   private:
-    wxCheckListBox* m_checkList;
+    // weak references: the control is a child window, it may be destroyed with its parent before the TOC
+    wxWeakRef<wxCheckListBox> m_checkList;
 
     void OnMouseRightDown(wxMouseEvent& event);
 
@@ -174,7 +175,7 @@ class vrViewerTOCTreeData : public wxTreeItemData {
 /************************************ vrViewerTOCTree **********************************************/
 class vrViewerTOCTree : public vrViewerTOC {
   private:
-    wxTreeCtrl* m_tree;
+    wxWeakRef<wxTreeCtrl> m_tree;
     wxTreeItemId m_rootNode;
     bool m_useGroupMenu;
 

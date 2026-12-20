@@ -65,6 +65,9 @@ class vrLabel {
         return false;
     }
 
+    // drawing state of the next added feature
+    virtual void SetFeatureSelected(bool selected) {}
+
     virtual bool Draw(wxGraphicsContext* gdc, const wxRect2DDouble& coord, const vrRender* render, double pixsize = 0) {
         return false;
     }

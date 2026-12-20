@@ -29,6 +29,15 @@ vrLayerManager::vrLayerManager() {
 }
 
 vrLayerManager::~vrLayerManager() {
+    // viewer managers first: their renderers point to the layers
+    int iCountVM = m_viewerManagers.GetCount();
+    for (int j = iCountVM - 1; j >= 0; j--) {
+        vrViewerLayerManager* myManager = m_viewerManagers.Item(0);
+        wxDELETE(myManager);
+        m_viewerManagers.RemoveAt(0);
+    }
+    wxASSERT(m_viewerManagers.GetCount() == 0);
+
     // manually clearing array of layers, Clear() or Empty() didn't work
     unsigned int iCount = m_layers.GetCount();
     for (unsigned int i = 0; i < iCount; i++) {
@@ -37,15 +46,6 @@ vrLayerManager::~vrLayerManager() {
         m_layers.RemoveAt(0);
     }
     wxASSERT(m_layers.GetCount() == 0);
-
-    // manually clearing array of viewermanagers
-    int iCountVM = m_viewerManagers.GetCount();
-    for (int j = iCountVM - 1; j >= 0; j--) {
-        vrViewerLayerManager* myManager = m_viewerManagers.Item(0);
-        wxDELETE(myManager);
-        m_viewerManagers.RemoveAt(0);
-    }
-    wxASSERT(m_viewerManagers.GetCount() == 0);
 }
 
 bool vrLayerManager::Open(const wxFileName& filename, bool readwrite) {

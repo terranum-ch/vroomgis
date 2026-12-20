@@ -19,11 +19,11 @@ size_t vrPerformance::_GetUsedMemory(bool resident) {
     FILE* file = fopen("/proc/self/statm", "r");
     if (file) {
         unsigned int vm = 0;
-        if (fscanf(file, "%u", &vm) != 0) {  // Just need the first num: vm size
+        if (fscanf(file, "%u", &vm) == 1) {  // Just need the first num: vm size
             size = (size_t)vm * getpagesize();
         }
+        fclose(file);
     }
-    fclose(file);
     return size;
 
 #elif defined(__WXMAC__)

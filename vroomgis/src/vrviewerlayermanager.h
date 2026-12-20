@@ -48,7 +48,8 @@ class vrViewerLayerManager : public wxEvtHandler {
     vrArrayRenderer m_renderers;
     vrViewerDisplay* m_display;
     vrViewerTOC* m_toc;
-    wxWindow* m_windowParent;
+    // weak reference: the window may be destroyed before this manager
+    wxWeakRef<wxWindow> m_windowParent;
     wxFileName m_perfMonitorFile;
     bool m_reloadThread;
 
@@ -111,6 +112,13 @@ class vrViewerLayerManager : public wxEvtHandler {
     vrRenderer* GetRenderer(const wxString& layername);
 
     inline vrViewerDisplay* GetDisplay() const;
+
+    // called by the display when it is destroyed (with its parent window)
+    void DetachDisplay(vrViewerDisplay* display) {
+        if (m_display == display) {
+            m_display = nullptr;
+        }
+    }
 
     int GetCount();
 

@@ -50,7 +50,7 @@ wxImage::RGBValue vrRenderRasterColtop::GetColorFromDipDir(double dip, double di
 
     // Stretch colors
     double myNDip = 0;
-    if (myDip >= m_colorStretchMin && myDip <= m_colorStretchMax) {
+    if (m_colorStretchMax > m_colorStretchMin && myDip >= m_colorStretchMin && myDip <= m_colorStretchMax) {
         myNDip = (myDip - m_colorStretchMin) * 90.0 / (m_colorStretchMax - m_colorStretchMin) / 90.0;
     }
 
@@ -104,7 +104,11 @@ wxImage::RGBValue vrRenderRasterColtop::GetColorFromCircleCoord(const wxPoint& c
     }
 
     // SATURATION (Color intensity)
-    int myRadius = sqrt(wxDouble(coord.x * coord.x + coord.y * coord.y));
+    // empty stretch range (min >= max) or no radius: no colour
+    if (myStretchRadius <= 0 || myStretchRadius - minstretchradius <= 0) {
+        return wxImage::RGBValue(255, 255, 255);
+    }
+    double myRadius = sqrt(wxDouble(coord.x * coord.x + coord.y * coord.y));
     if (myRadius > myStretchRadius) {
         myRadius = myStretchRadius;
     }
@@ -141,5 +145,22 @@ void vrRenderRasterColtop::SetColorStretchMax(int value) {
 }
 
 bool vrRenderRasterColtop::Serialize(vrSerialize& serialobj) {
-    return false;
+    vrRender::Serialize(serialobj);
+    serialobj.EnterObject();
+    if (serialobj.IsStoring()) {
+        // the north angle is stored as used internally (360 - value given to SetNorthAngle())
+        serialobj << m_northAngle;
+        serialobj << m_colorStretchMin;
+        serialobj << m_colorStretchMax;
+        serialobj << m_isColorInverted;
+        serialobj << m_isLowerHemisphere;
+    } else {
+        serialobj >> m_northAngle;
+        serialobj >> m_colorStretchMin;
+        serialobj >> m_colorStretchMax;
+        serialobj >> m_isColorInverted;
+        serialobj >> m_isLowerHemisphere;
+    }
+    serialobj.LeaveObject();
+    return serialobj.IsOk();
 }

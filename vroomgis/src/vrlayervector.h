@@ -149,6 +149,15 @@ class vrLayerVectorOGR : public vrLayerVector {
     virtual void _DrawPoint(wxDC* dc, OGRFeature* feature, OGRGeometry* geometry, const wxRect2DDouble& coord,
                             const vrRender* render, vrLabel* label, double pxsize);
 
+    // draws a single (not multi) geometry, returns false for an unsupported geometry type
+    bool _DrawGeometry(wxGCDC& gcdc, wxDC* defaultdc, OGRFeature* feature, OGRGeometry* geometry,
+                       const vrRealRect& coord, const vrRender* render, vrLabel* label, double pxsize);
+
+    // true if all geometries must be drawn with a graphics context (wxGCDC)
+    virtual bool _NeedsGraphicsContext() const {
+        return false;
+    }
+
     virtual void _DrawLine(wxDC* dc, OGRFeature* feature, OGRGeometry* geometry, const wxRect2DDouble& coord,
                            const vrRender* render, vrLabel* label, double pxsize);
 

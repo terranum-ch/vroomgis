@@ -49,6 +49,9 @@ bool vrLayerRasterGDAL::_Close() {
     m_oneBandNoData = 0;
     m_oneBandHasNoData = false;
     m_oneBandHasStat = false;
+    // extent cache of the previous file
+    m_imgExtent = vrRealRect();
+    m_imgPxSize = wxDefaultSize;
 
     if (m_dataset == nullptr) {
         return false;
@@ -212,7 +215,7 @@ bool vrLayerRasterGDAL::_GetRasterData(unsigned char** imgdata, const wxSize& ou
                 if (pal == nullptr) {
                     wxLogError("Couldn't find a palette for palette-based image");
                     if (*imgdata != nullptr) {
-                        CPLFree(*imgdata);
+                        free(*imgdata);
                         *imgdata = nullptr;
                     }
                     return false;
@@ -230,7 +233,7 @@ bool vrLayerRasterGDAL::_GetRasterData(unsigned char** imgdata, const wxSize& ou
                                    outimgpxsize.GetHeight(), GDT_UInt16, 3, 0) != CE_None) {
                     wxLogError("Unknown error occured while reading palette based raster %s", m_fileName.GetFullName());
                     if (*imgdata != nullptr) {
-                        CPLFree(*imgdata);
+                        free(*imgdata);
                         *imgdata = nullptr;
                     }
                     return false;
@@ -264,7 +267,7 @@ bool vrLayerRasterGDAL::_GetRasterData(unsigned char** imgdata, const wxSize& ou
                 if (!_HasStat()) {
                     if (!_ComputeStat()) {
                         if (*imgdata != nullptr) {
-                            CPLFree(*imgdata);
+                            free(*imgdata);
                             *imgdata = nullptr;
                         }
                         return false;
@@ -292,7 +295,7 @@ bool vrLayerRasterGDAL::_GetRasterData(unsigned char** imgdata, const wxSize& ou
                         myScanData = nullptr;
                     }
                     if (*imgdata != nullptr) {
-                        CPLFree(*imgdata);
+                        free(*imgdata);
                         *imgdata = nullptr;
                     }
                     return false;
@@ -325,7 +328,7 @@ bool vrLayerRasterGDAL::_GetRasterData(unsigned char** imgdata, const wxSize& ou
                 wxLogError("Unsupported color interpretation %s",
                            GDALGetColorInterpretationName(band->GetColorInterpretation()));
                 if (*imgdata != nullptr) {
-                    CPLFree(*imgdata);
+                    free(*imgdata);
                     *imgdata = nullptr;
                 }
                 return false;
@@ -371,7 +374,7 @@ bool vrLayerRasterGDAL::_GetRasterData(unsigned char** imgdata, const wxSize& ou
                                    outimgpxsize.GetHeight(), GDT_Byte, 3, 0) != CE_None) {
                     wxLogError(_("Unknown error while reading band %i from %s"), i, m_fileName.GetFullName());
                     if (*imgdata != nullptr) {
-                        CPLFree(*imgdata);
+                        free(*imgdata);
                         *imgdata = nullptr;
                     }
                     return false;
@@ -450,7 +453,7 @@ bool vrLayerRasterGDAL::_GetRasterNoData(unsigned char** imgdata, const wxSize& 
         // if reading doesn't work, clean and exit.
         wxLogError("Error gettign Alpha raster, maybe out of memory");
         if (*imgdata != nullptr) {
-            CPLFree(*imgdata);
+            free(*imgdata);
             *imgdata = nullptr;
         }
         return false;
@@ -918,17 +921,19 @@ bool vrLayerRasterGDAL::BuildOverviews(const wxArrayInt& factors, vrOVERVIEW_TYP
         myInts[i] = factors.Item(i);
     }
 
-    wxString myConstRRD = "USE_RRD";
-    wxString myConstRRDValue = "YES";
-
-    CPLSetConfigOption(myConstRRD.mb_str(), myConstRRDValue.mb_str());
-    if (m_dataset->BuildOverviews(vrOVERVIEW_TYPE_NAME[type].mb_str(), factors.GetCount(), myInts, 0, nullptr, progress,
-                                  pfProgressData) == CE_None) {
-        wxDELETEA(myInts);
+    // overviews in .aux (RRD) files, only for this call and this thread: the previous value is restored
+    const char* myPrevious = CPLGetThreadLocalConfigOption("USE_RRD", nullptr);
+    CPLString myPreviousValue = myPrevious != nullptr ? myPrevious : "";
+    bool bHadPrevious = myPrevious != nullptr;
+    CPLSetThreadLocalConfigOption("USE_RRD", "YES");
+    CPLErr myErr = m_dataset->BuildOverviews(vrOVERVIEW_TYPE_NAME[type].mb_str(), factors.GetCount(), myInts, 0,
+                                             nullptr, progress, pfProgressData);
+    CPLSetThreadLocalConfigOption("USE_RRD", bHadPrevious ? myPreviousValue.c_str() : nullptr);
+    wxDELETEA(myInts);
+    if (myErr == CE_None) {
         return true;
     }
 
-    wxDELETEA(myInts);
     wxLogError("%s", CPLGetLastErrorMsg());
     return false;
 }

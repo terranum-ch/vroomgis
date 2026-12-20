@@ -17,9 +17,7 @@
 
 #include "vrrealrect.h"
 
-vrRealRect::vrRealRect() {
-    vrRealRect(0, 0, 0, 0);
-}
+vrRealRect::vrRealRect() : vrRealRect(0, 0, 0, 0) {}
 
 vrRealRect::vrRealRect(const vrRealRect& source) {
     m_x = source.m_x;

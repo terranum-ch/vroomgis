@@ -23,6 +23,7 @@
 #include "vrlayervectorc2p.h"
 #include "vrrealrect.h"
 #include "vrrender.h"
+#include "vrlabelc2p.h"
 #include "vrrenderer.h"
 #include "vrrendervectorc2p.h"
 
@@ -161,4 +162,33 @@ TEST_F(RendererC2P, ExtentWithoutNoDataPoints) {
     EXPECT_DOUBLE_EQ(myExtent.GetRight(), 7);
     EXPECT_DOUBLE_EQ(wxMax(myExtent.GetTop(), myExtent.GetBottom()), 8);
     EXPECT_DOUBLE_EQ(wxMin(myExtent.GetTop(), myExtent.GetBottom()), 5);
+}
+
+TEST_F(RendererC2P, DrawDipsWithFastDC) {
+    vrLayerVectorC2P myLayer;
+    ASSERT_TRUE(myLayer.Open(LayerFileName(0)));
+    vrRenderVectorC2PDips myRender;
+    wxBitmap myBmp(100, 100);
+    EXPECT_TRUE(myLayer.GetData(&myBmp, vrRealRect(0, 10, 10, -10), 0.1, &myRender));
+    long myDrawn = myLayer.GetObjectDrawn();
+    myRender.SetUseFastAndUglyDC(true);  // transparency is 0: used to give a plain wxDC without graphics context
+    EXPECT_TRUE(myLayer.GetData(&myBmp, vrRealRect(0, 10, 10, -10), 0.1, &myRender));
+    EXPECT_EQ(myLayer.GetObjectDrawn(), myDrawn);
+    EXPECT_EQ(myDrawn, 2);
+}
+
+TEST(C2PDipText, SelectionIsNotTheFid) {
+    vrLabelC2P myLabel;
+    OGRPoint myPoint(5, 5);
+    // FID 1 used to mean "selected"
+    ASSERT_TRUE(myLabel.AddFeature(1, &myPoint, "45"));
+    EXPECT_FALSE(myLabel.m_actualSelected);
+
+    myLabel.SetFeatureSelected(true);
+    ASSERT_TRUE(myLabel.AddFeature(7, &myPoint, "45"));
+    EXPECT_TRUE(myLabel.m_actualSelected);
+
+    // not a point
+    OGRLineString myLine;
+    EXPECT_FALSE(myLabel.AddFeature(8, &myLine, "45"));
 }

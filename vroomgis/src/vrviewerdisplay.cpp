@@ -22,15 +22,15 @@
 #include "vrevent.h"
 #include "vrviewerlayermanager.h"
 
-bool vrViewerDisplay::_DrawRoundedMessage(const wxString& text, const wxColour& colour) {
+// draws into the DC of the paint handler: drawing with a wxClientDC during a paint event isn't supported on macOS
+// and GTK3
+bool vrViewerDisplay::_DrawRoundedMessage(wxDC& dc, const wxString& text, const wxColour& colour) {
     if (text.IsEmpty()) {
         wxLogError("No text specified, specify a text");
         return false;
     }
 
-    wxClientDC dc(this);
-    wxBufferedDC bdc(&dc, dc.GetSize());
-    wxASSERT(bdc.IsOk());
+    wxDC& bdc = dc;
     int width = 0;
     int height = 0;
     dc.GetSize(&width, &height);
@@ -69,7 +69,7 @@ void vrViewerDisplay::OnPaint(wxPaintEvent& event) {
     wxPaintDC dc(this);
 
     if (m_bmp == nullptr) {
-        _DrawRoundedMessage(m_noDataText);
+        _DrawRoundedMessage(dc, m_noDataText);
         return;
     }
 
@@ -86,7 +86,7 @@ void vrViewerDisplay::OnPaint(wxPaintEvent& event) {
 }
 
 void vrViewerDisplay::OnSizeChange(wxSizeEvent& event) {
-    if (event.GetSize().GetWidth() < 2 && event.GetSize().GetHeight() < 2) {
+    if (event.GetSize().GetWidth() < 2 || event.GetSize().GetHeight() < 2) {
         event.Skip();
         return;
     }
@@ -113,7 +113,10 @@ void vrViewerDisplay::OnEraseBackground(wxPaintEvent& event) {
 
 void vrViewerDisplay::OnMouseDown(wxMouseEvent& event) {
     SetFocus();
-    CaptureMouse();
+    // a second mouse down (other button, lost mouse up) mustn't capture twice: wxWidgets asserts
+    if (!HasCapture()) {
+        CaptureMouse();
+    }
     if (m_tool != nullptr) {
         m_tool->MouseDown(event);
     }
@@ -221,6 +224,11 @@ vrViewerDisplay::~vrViewerDisplay() {
     wxDELETE(m_bmp);
 
     ClearOverlayArray();
+
+    // destroyed with the parent window before the viewer layer manager: it mustn't delete us again
+    if (m_viewerManager != nullptr) {
+        m_viewerManager->DetachDisplay(this);
+    }
 }
 
 void vrViewerDisplay::SetViewerLayerManager(vrViewerLayerManager* value) {

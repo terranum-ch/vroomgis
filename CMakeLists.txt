@@ -33,7 +33,7 @@ endif ()
 
 # project versioning
 set(${PROJECT_NAME}_MAJOR_VERSION "1")
-set(${PROJECT_NAME}_MINOR_VERSION "1")
+set(${PROJECT_NAME}_MINOR_VERSION "2")
 include(vrversion)
 
 # defining cmake version for installer mainly

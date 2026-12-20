@@ -32,11 +32,13 @@ void vrLayerVectorC2P::_DrawPoint(wxDC* dc, OGRFeature* feature, OGRGeometry* ge
     wxPen mySelPen(myRender->GetSelectionColour(), myRender->GetSize());
 
     wxGraphicsContext* gdc = dc->GetGraphicsContext();
-    wxASSERT(gdc);
+    if (gdc == nullptr) {
+        wxLogError("C2P layers can only be drawn with a graphics context");
+        return;
+    }
 
     double myWidth = 0, myHeight = 0;
     gdc->GetSize(&myWidth, &myHeight);
-    wxRect2DDouble myWndRect(0, 0, myWidth, myHeight);
 
     // get direction
     double myDir = feature->GetFieldAsDouble(1);
@@ -64,14 +66,32 @@ void vrLayerVectorC2P::_DrawPoint(wxDC* dc, OGRFeature* feature, OGRGeometry* ge
     myVPath.Transform(myTranslateMatrix);
     myHPath.Transform(myTranslateMatrix);
 
-    // ensure intersecting display
-    wxRect2DDouble myPathRect = myVPath.GetBox();
-    myPathRect.Union(myHPath.GetBox());
-    if (!myPathRect.Intersects(myWndRect)) {
+    // ensure intersecting display. The box is computed from the segment ends: wxGraphicsPath::GetBox() gives an
+    // empty box for a horizontal or vertical segment (macOS), the dips at 0, 90, 180 or 270 degrees weren't drawn.
+    const wxPoint2DDouble myEnds[] = {wxPoint2DDouble(0.0, 0.0), wxPoint2DDouble(0.0, -1.0 * myDipWidth),
+                                      wxPoint2DDouble(-1.5 * myDipWidth, 0.0), wxPoint2DDouble(1.5 * myDipWidth, 0.0)};
+    double myMinX = 0, myMinY = 0, myMaxX = 0, myMaxY = 0;
+    for (int i = 0; i < 4; i++) {
+        wxDouble myX = myEnds[i].m_x;
+        wxDouble myY = myEnds[i].m_y;
+        myRotateMatrix.TransformPoint(&myX, &myY);
+        myX += myPt.x;
+        myY += myPt.y;
+        if (i == 0) {
+            myMinX = myMaxX = myX;
+            myMinY = myMaxY = myY;
+            continue;
+        }
+        myMinX = wxMin(myMinX, myX);
+        myMaxX = wxMax(myMaxX, myX);
+        myMinY = wxMin(myMinY, myY);
+        myMaxY = wxMax(myMaxY, myY);
+    }
+    if (myMaxX < 0 || myMinX > myWidth || myMaxY < 0 || myMinY > myHeight) {
         return;
     }
 
-    if (myPathRect.GetSize().x < 1 && myPathRect.GetSize().y < 1) {
+    if (myMaxX - myMinX < 1 && myMaxY - myMinY < 1) {
         return;
     }
 
@@ -112,7 +132,8 @@ void vrLayerVectorC2P::_DrawPoint(wxDC* dc, OGRFeature* feature, OGRGeometry* ge
         OGRPoint myImgPt;
         myImgPt.setX(myPt.x);
         myImgPt.setY(myPt.y);
-        label->AddFeature(bselected, &myImgPt, wxString::Format("%1.f", feature->GetFieldAsDouble(0)), myDir);
+        label->SetFeatureSelected(bselected == 1);
+        label->AddFeature((long)feature->GetFID(), &myImgPt, wxString::Format("%1.f", feature->GetFieldAsDouble(0)), myDir);
         label->Draw(gdc, coord, render, pxsize);
     }
 }
@@ -128,7 +149,10 @@ void vrLayerVectorC2P::_DrawPolygon(wxDC* dc, OGRFeature* feature, OGRGeometry* 
     int iNumRing = myPolygon->getNumInteriorRings() + 1;
 
     wxGraphicsContext* gdc = dc->GetGraphicsContext();
-    wxASSERT(gdc);
+    if (gdc == nullptr) {
+        wxLogError("C2P layers can only be drawn with a graphics context");
+        return;
+    }
 
     wxGraphicsPath myPath = gdc->CreatePath();
     for (int i = 0; i < iNumRing; i++) {
@@ -142,9 +166,9 @@ void vrLayerVectorC2P::_DrawPolygon(wxDC* dc, OGRFeature* feature, OGRGeometry* 
         wxASSERT(myRing);
         int iNumVertex = myRing->getNumPoints();
         if (iNumVertex <= 1) {
-            wxLogWarning(_("Polygon with FID: %ld has an incorrect ring (less than a vertex!). Total number of ring "
+            wxLogWarning(_("Polygon with FID: %lld has an incorrect ring (less than a vertex!). Total number of ring "
                            "for that polygon is: %d"),
-                         feature->GetFID(), iNumRing);
+                         (long long)feature->GetFID(), iNumRing);
             continue;
         }
         myPolyPath.MoveToPoint(

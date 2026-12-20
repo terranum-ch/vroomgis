@@ -20,12 +20,14 @@
 // serializing data out
 vrSerialize::vrSerialize() {
     m_outdirection = true;
+    m_ok = true;
     m_stream = _T("");
 }
 
 // serializing data in
 vrSerialize::vrSerialize(wxString stream) {
     m_outdirection = false;
+    m_ok = true;
     m_stream = stream;
     m_divStream.SetString(m_stream, vrSERIAL_MAINSEP);
 }
@@ -53,9 +55,25 @@ int vrSerialize::ReadInt(const wxString& part) {
     long lvalue = 0;
     if (!part.ToLong(&lvalue)) {
         wxLogError(_("Error trying to convert string to integer"));
+        m_ok = false;
     }
 
     return lvalue;
+}
+
+// The separator can't be part of a value: '%' and '|' are encoded as %25 and %7C.
+wxString vrSerialize::Escape(const wxString& value) {
+    wxString myValue(value);
+    myValue.Replace("%", "%25");
+    myValue.Replace(vrSERIAL_MAINSEP, "%7C");
+    return myValue;
+}
+
+wxString vrSerialize::Unescape(const wxString& value) {
+    wxString myValue(value);
+    myValue.Replace("%7C", vrSERIAL_MAINSEP);
+    myValue.Replace("%25", "%");
+    return myValue;
 }
 
 bool vrSerialize::ReadStream(wxString& part) {
@@ -66,6 +84,7 @@ bool vrSerialize::ReadStream(wxString& part) {
         }
     }
     part = wxEmptyString;
+    m_ok = false;
     return false;
 }
 
@@ -77,29 +96,16 @@ vrSerialize& vrSerialize::operator<<(bool value) {
     return *this;
 }
 
-vrSerialize& vrSerialize::operator<<(wxString value) {
-    if (CanStore()) {
-        m_stream.Append(value);
-        AddSeparator();
-    }
-    return *this;
-}
-
 vrSerialize& vrSerialize::operator<<(const wxString& value) {
     if (CanStore()) {
-        m_stream.Append(value);
+        m_stream.Append(Escape(value));
         AddSeparator();
     }
     return *this;
 }
 
 vrSerialize& vrSerialize::operator<<(const wxChar* pvalue) {
-    wxString value(pvalue);
-    if (CanStore()) {
-        m_stream.Append(value);
-        AddSeparator();
-    }
-    return *this;
+    return *this << wxString(pvalue);
 }
 
 vrSerialize& vrSerialize::operator<<(wxColour value) {
@@ -112,7 +118,7 @@ vrSerialize& vrSerialize::operator<<(wxColour value) {
 
 vrSerialize& vrSerialize::operator<<(wxFont value) {
     if (CanStore()) {
-        m_stream.Append(value.GetNativeFontInfoDesc());
+        m_stream.Append(Escape(value.GetNativeFontInfoDesc()));
         AddSeparator();
     }
     return *this;
@@ -140,7 +146,7 @@ vrSerialize& vrSerialize::operator>>(bool& value) {
 vrSerialize& vrSerialize::operator>>(wxString& value) {
     wxString partstream = wxEmptyString;
     if (ReadStream(partstream)) {
-        value = partstream;
+        value = Unescape(partstream);
     }
     return *this;
 }
@@ -149,7 +155,11 @@ vrSerialize& vrSerialize::operator>>(wxColour& value) {
     wxString partstream = wxEmptyString;
     if (ReadStream(partstream)) {
         wxColour tmpcol(partstream);
-        if (tmpcol.IsOk()) value = tmpcol;
+        if (tmpcol.IsOk()) {
+            value = tmpcol;
+        } else {
+            m_ok = false;
+        }
     }
     return *this;
 }
@@ -159,9 +169,11 @@ vrSerialize& vrSerialize::operator>>(wxFont& value) {
     if (ReadStream(partstream)) {
         // TODO: This message is needed, otherwise crash in release mode (Mac) ?
         wxLogMessage("font steam = " + partstream);
-        wxFont tmpfont(partstream);
+        wxFont tmpfont(Unescape(partstream));
         if (tmpfont.IsOk()) {
             value = tmpfont;
+        } else {
+            m_ok = false;
         }
     }
     return *this;

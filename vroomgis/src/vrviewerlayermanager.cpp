@@ -82,6 +82,8 @@ vrViewerLayerManager::~vrViewerLayerManager() {
         m_windowParent->RemoveEventHandler(this);
     }
 
+    // the display is a child window: it may already have been destroyed with its parent (it then detached
+    // itself, see ~vrViewerDisplay)
     wxDELETE(m_display);
     wxDELETE(m_toc);
 

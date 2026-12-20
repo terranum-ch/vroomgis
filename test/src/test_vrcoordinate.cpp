@@ -224,3 +224,11 @@ TEST(Coordinates, ConvertToPixelsWithoutPixelSize) {
     // no extent: no pixel size, the conversion fails (used to return true with a pixel size of -1)
     EXPECT_FALSE(myCoord.ConvertToPixels(wxPoint2DDouble(10, 10), myPx));
 }
+
+TEST(Coordinates, FullExtentWindowSmallerThanMargin) {
+    FakevrViewerDisplay myDisplay(wxSize(5, 5));
+    vrCoordinate myCoord(&myDisplay);
+    myCoord.AddLayersExtent(vrRealRect(0, 100, 100, -100));
+    // the window is smaller than the margin: used to compute a negative pixel size
+    EXPECT_FALSE(myCoord.ComputeFullExtent());
+}

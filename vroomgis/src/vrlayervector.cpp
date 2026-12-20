@@ -84,7 +84,7 @@ OGRFeature* vrLayerVector::GetFeature(long fid) {
     OGRFeature* myFeature = m_layer->GetFeature(fid);
 
     if (myFeature == nullptr) {
-        wxLogError("Unable to get feature with fid %d", fid);
+        wxLogError("Unable to get feature with fid %ld", fid);
         return nullptr;
     }
 
@@ -292,6 +292,7 @@ bool vrLayerVectorOGR::Open(const wxFileName& filename, bool readwrite) {
     m_layer = m_dataset->GetLayer(0);
     if (m_layer == nullptr) {
         wxLogError("Unable to get layer 0, number of layer found : %d", m_dataset->GetLayerCount());
+        _Close();
         return false;
     }
 
@@ -459,7 +460,7 @@ void vrLayerVectorOGR::_DrawLine(wxDC* dc, OGRFeature* feature, OGRGeometry* geo
     OGRLineString* myLine = (OGRLineString*)geometry;
     if (myLine == nullptr) {
         // line without a geometry!! corrupted line
-        wxLogError(_("Object with FID: %ld has no Geometry!"), feature->GetFID());
+        wxLogError(_("Object with FID: %lld has no Geometry!"), (long long)feature->GetFID());
         return;
     }
 
@@ -527,9 +528,9 @@ void vrLayerVectorOGR::_DrawPolygon(wxDC* dc, OGRFeature* feature, OGRGeometry* 
         wxASSERT(myRing);
         int iNumVertex = myRing->getNumPoints();
         if (iNumVertex <= 1) {
-            wxLogWarning(_("Polygon with FID: %ld has an incorrect ring (less than a vertex!). Total number of ring "
+            wxLogWarning(_("Polygon with FID: %lld has an incorrect ring (less than a vertex!). Total number of ring "
                            "for that polygon is: %d"),
-                         feature->GetFID(), iNumRing);
+                         (long long)feature->GetFID(), iNumRing);
             continue;
         }
         myPolyPath.MoveToPoint(
@@ -611,13 +612,15 @@ bool vrLayerVectorOGR::GetData(wxBitmap* bmp, const vrRealRect& coord, double px
     wxGCDC myGCDC(dc);
 
     // wxDC is way faster under Windows but didn't support transparancy nor antialiasing
-    // default is to use wxGCDC. To use faster, uglier wxDC set parameter in Render.
-    wxDC* pDC = &myGCDC;
-    if (render->GetTransparency() == 0 && static_cast<const vrRenderVector*>(render)->IsUsingFastAndUglyDC()) {
-        pDC = &dc;
+    // default is to use wxGCDC. To use faster, uglier wxDC set parameter in Render. Polygons and layers drawing
+    // with a graphics context (C2P) always use the wxGCDC.
+    wxDC* pDefaultDC = &myGCDC;
+    if (!_NeedsGraphicsContext() && render->GetTransparency() == 0 &&
+        static_cast<const vrRenderVector*>(render)->IsUsingFastAndUglyDC()) {
+        pDefaultDC = &dc;
     }
 
-    bool bReturn = true;
+    long myUnsupported = 0;
     m_objectDrawn = 0;
     m_skippedVertex = 0;
     m_drawnVertex = 0;
@@ -646,58 +649,51 @@ bool vrLayerVectorOGR::GetData(wxBitmap* bmp, const vrRealRect& coord, double px
         // multigeometries support
         if (myGeomType == wkbMultiPolygon || myGeomType == wkbMultiLineString || myGeomType == wkbMultiPoint) {
             OGRGeometryCollection* myCollection = (OGRGeometryCollection*)myFeat->GetGeometryRef();
-            for (unsigned int i = 0; i < myCollection->getNumGeometries(); i++) {
+            for (int i = 0; i < myCollection->getNumGeometries(); i++) {
                 m_previousPoint = wxDefaultPosition;
-                switch (myGeomType) {
-                    case wkbMultiPoint:
-                        _DrawPoint(pDC, myFeat, myCollection->getGeometryRef(i), coord, render, label, pxsize);
-                        break;
-
-                    case wkbMultiLineString:
-                        _DrawLine(pDC, myFeat, myCollection->getGeometryRef(i), coord, render, label, pxsize);
-                        break;
-
-                    case wkbMultiPolygon:
-                        // Allways use GCDC for polygons
-                        pDC = &myGCDC;
-                        _DrawPolygon(pDC, myFeat, myCollection->getGeometryRef(i), coord, render, label, pxsize);
-                        break;
-
-                    default:
-                        wxLogError("Geometry type of %s, feature: %ld isn't supported or defined (%d)",
-                                   m_fileName.GetFullName(), myFeat->GetFID(), myGeomType);
-                        OGRFeature::DestroyFeature(myFeat);
-                        return false;
-                }
+                _DrawGeometry(myGCDC, pDefaultDC, myFeat, myCollection->getGeometryRef(i), coord, render, label, pxsize);
             }
-
-        } else {
-            switch (myGeomType) {
-                case wkbPoint:
-                    _DrawPoint(pDC, myFeat, myFeat->GetGeometryRef(), coord, render, label, pxsize);
-                    break;
-
-                case wkbLineString:
-                    _DrawLine(pDC, myFeat, myFeat->GetGeometryRef(), coord, render, label, pxsize);
-                    break;
-
-                case wkbPolygon:
-                    // Allways use GCDC for polygons
-                    pDC = &myGCDC;
-                    _DrawPolygon(pDC, myFeat, myFeat->GetGeometryRef(), coord, render, label, pxsize);
-                    break;
-
-                default:
-                    wxLogError("Geometry type of %s, feature: %ld isn't supported or defined (%d)",
-                               m_fileName.GetFullName(), myFeat->GetFID(), myGeomType);
-                    OGRFeature::DestroyFeature(myFeat);
-                    return false;
+        } else if (!_DrawGeometry(myGCDC, pDefaultDC, myFeat, myFeat->GetGeometryRef(), coord, render, label,
+                                  pxsize)) {
+            // unsupported geometry (collection...): skipped, the other features are drawn
+            if (myUnsupported == 0) {
+                wxLogError("Geometry type of %s, feature: %lld isn't supported or defined (%d)",
+                           m_fileName.GetFullName(), (long long)myFeat->GetFID(), myGeomType);
             }
+            myUnsupported++;
         }
         OGRFeature::DestroyFeature(myFeat);
     }
 
-    return bReturn;
+    if (myUnsupported > 1) {
+        wxLogError("%ld features of %s with unsupported geometries weren't drawn", myUnsupported,
+                   m_fileName.GetFullName());
+    }
+    return true;
+}
+
+bool vrLayerVectorOGR::_DrawGeometry(wxGCDC& gcdc, wxDC* defaultdc, OGRFeature* feature, OGRGeometry* geometry,
+                                     const vrRealRect& coord, const vrRender* render, vrLabel* label, double pxsize) {
+    if (geometry == nullptr) {
+        return true;
+    }
+    switch (wkbFlatten(geometry->getGeometryType())) {
+        case wkbPoint:
+            _DrawPoint(defaultdc, feature, geometry, coord, render, label, pxsize);
+            return true;
+
+        case wkbLineString:
+            _DrawLine(defaultdc, feature, geometry, coord, render, label, pxsize);
+            return true;
+
+        case wkbPolygon:
+            // Allways use GCDC for polygons (only for this polygon, the other geometries keep their DC)
+            _DrawPolygon(&gcdc, feature, geometry, coord, render, label, pxsize);
+            return true;
+
+        default:
+            return false;
+    }
 }
 
 /**

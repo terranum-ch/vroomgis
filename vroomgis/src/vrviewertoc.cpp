@@ -434,6 +434,9 @@ vrViewerTOCList::vrViewerTOCList(wxWindow* parent, wxWindowID id, const wxPoint&
 }
 
 vrViewerTOCList::~vrViewerTOCList() {
+    if (m_checkList == nullptr) {
+        return;  // already destroyed with its parent
+    }
     // disconnect event
     m_checkList->Unbind(wxEVT_RIGHT_DOWN, &vrViewerTOCList::OnMouseRightDown, this);
     m_checkList->Unbind(wxEVT_COMMAND_CHECKLISTBOX_TOGGLED, &vrViewerTOCList::OnVisibleStatusChanged, this);
@@ -447,7 +450,7 @@ vrViewerTOCList::~vrViewerTOCList() {
     m_checkList->Unbind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCList::OnSetBrushStyle, this, vrID_POPUP_BRUSH_SOLID,
                         vrID_POPUP_BRUSH_BDIAGONAL);
 
-    wxDELETE(m_checkList);
+    delete m_checkList.get();
 }
 
 bool vrViewerTOCList::Add(int index, vrRenderer* renderer) {
@@ -1016,6 +1019,9 @@ vrViewerTOCTree::vrViewerTOCTree(wxWindow* parent, wxWindowID id, const wxPoint&
 }
 
 vrViewerTOCTree::~vrViewerTOCTree() {
+    if (m_tree == nullptr) {
+        return;  // already destroyed with its parent
+    }
     // disconnect event
     m_tree->Unbind(wxEVT_LEFT_DOWN, &vrViewerTOCTree::OnMouseDown, this);
     m_tree->Unbind(wxEVT_COMMAND_TREE_ITEM_RIGHT_CLICK, &vrViewerTOCTree::OnItemRightDown, this);
@@ -1031,7 +1037,7 @@ vrViewerTOCTree::~vrViewerTOCTree() {
     m_tree->Unbind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCTree::OnSetBrushStyle, this, vrID_POPUP_BRUSH_SOLID,
                    vrID_POPUP_BRUSH_BDIAGONAL);
 
-    wxDELETE(m_tree);
+    delete m_tree.get();
 }
 
 bool vrViewerTOCTree::Add(int index, vrRenderer* renderer) {

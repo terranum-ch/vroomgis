@@ -164,6 +164,11 @@ bool vrCoordinate::ComputeFullExtent() {
 
     double dWndwidth = myWndSizePx.GetWidth() - vrCOORDINATE_MARGIN;
     double dWndheight = myWndSizePx.GetHeight() - vrCOORDINATE_MARGIN;
+    if (dWndwidth <= 0 || dWndheight <= 0) {
+        wxLogError("Window too small (%d x %d) to compute the full extent", myWndSizePx.GetWidth(),
+                   myWndSizePx.GetHeight());
+        return false;
+    }
 
     // compute shape
     double dpixelx = myLayerExtent.m_width / dWndwidth;

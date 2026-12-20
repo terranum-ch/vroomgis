@@ -38,6 +38,10 @@ class vrLabelC2P : public vrLabel {
 
     virtual bool AddFeature(long fid, OGRGeometry* geom, const wxString& text, double rotation = 0.0);
 
+    virtual void SetFeatureSelected(bool selected) {
+        m_actualSelected = selected;
+    }
+
     bool Draw(wxGraphicsContext* gdc, const wxRect2DDouble& coord, const vrRender* render, double pixsize = 0);
 };
 

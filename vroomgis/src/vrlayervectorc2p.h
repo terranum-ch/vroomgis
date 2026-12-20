@@ -46,6 +46,11 @@ class vrLayerVectorC2P : public vrLayerVectorOGR {
     int m_activeLayerIndex;
 
   protected:
+    // dips and polygons are drawn with the graphics context
+    virtual bool _NeedsGraphicsContext() const {
+        return true;
+    }
+
     virtual void _DrawPoint(wxDC* dc, OGRFeature* feature, OGRGeometry* geometry, const wxRect2DDouble& coord,
                             const vrRender* render, vrLabel* label, double pxsize);
 

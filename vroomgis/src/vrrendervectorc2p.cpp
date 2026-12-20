@@ -86,7 +86,7 @@ bool vrRenderVectorC2PDips::AddDipColour(const wxColour& colour, long familyid, 
     // ensure this family ID didn't exists
     for (unsigned int i = 0; i < m_dipColours.GetCount(); i++) {
         if (m_dipColours.Item(i).m_familyID == familyid) {
-            wxLogError(_("Adding '%s' colour with '%d' id isn't allowed. ID allready used."), colour.GetAsString(),
+            wxLogError(_("Adding '%s' colour with '%ld' id isn't allowed. ID allready used."), colour.GetAsString(),
                        familyid);
             return false;
         }
@@ -108,7 +108,7 @@ bool vrRenderVectorC2PDips::SetDipColour(const wxColour& colour, long familyid, 
             return true;
         }
     }
-    wxLogError(_("Setting '%s' colour with '%d' id isn't allowed. ID didn't exist (dips)."), colour.GetAsString(),
+    wxLogError(_("Setting '%s' colour with '%ld' id isn't allowed. ID didn't exist (dips)."), colour.GetAsString(),
                familyid);
     return false;
 }
@@ -217,7 +217,7 @@ bool vrRenderVectorC2PPoly::AddPolyColour(const wxColour& colour, long familyid)
     // ensure this family ID didn't exists
     for (unsigned int i = 0; i < m_polyColours.GetCount(); i++) {
         if (m_polyColours.Item(i).m_familyID == familyid) {
-            wxLogError(_("Adding '%s' colour with '%d' id isn't allowed. ID allready used."), colour.GetAsString(),
+            wxLogError(_("Adding '%s' colour with '%ld' id isn't allowed. ID allready used."), colour.GetAsString(),
                        familyid);
             return false;
         }

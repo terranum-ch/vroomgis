@@ -23,16 +23,12 @@ vrLabelC2P::vrLabelC2P(wxFont font, wxColour color)
 vrLabelC2P::~vrLabelC2P() {}
 
 bool vrLabelC2P::AddFeature(long fid, OGRGeometry* geom, const wxString& text, double rotation) {
-    if (geom == nullptr) {
+    // the selection is given by SetFeatureSelected()
+    if (geom == nullptr || wkbFlatten(geom->getGeometryType()) != wkbPoint) {
         return false;
     }
 
-    m_actualSelected = false;
-    if (fid == 1) {
-        m_actualSelected = true;
-    }
-
-    OGRPoint* myPt = (OGRPoint*)geom;
+    OGRPoint* myPt = geom->toPoint();
     m_actualPt = wxPoint(wxRound(myPt->getX()), wxRound(myPt->getY()));
     m_actualRotation = rotation;
     m_actualText = text + wxString("\u00B0");  // degree symbol

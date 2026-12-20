@@ -48,7 +48,7 @@ class vrViewerDisplay : public wxPanel {
     vrViewerOverlayArray m_overlayArray;
     wxString m_noDataText;
 
-    bool _DrawRoundedMessage(const wxString& text, const wxColour& colour = *wxLIGHT_GREY);
+    bool _DrawRoundedMessage(wxDC& dc, const wxString& text, const wxColour& colour = *wxLIGHT_GREY);
 
     void _InvalidateView(bool updatenow);
 

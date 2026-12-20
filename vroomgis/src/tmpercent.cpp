@@ -58,7 +58,14 @@ bool tmPercent::IsNewStep() {
 }
 
 int tmPercent::GetPercent() {
-    if (m_actualValue > m_totalValue) return 100;
+    // nothing to do (or not created): done
+    if (m_totalValue <= 0 || m_actualValue >= m_totalValue) {
+        return 100;
+    }
+    if (m_actualValue <= 0) {
+        return 0;
+    }
 
-    return (int)m_actualValue * 100 / m_totalValue;
+    // 64 bits: m_actualValue * 100 overflows an int above ~21 millions
+    return (int)((long long)m_actualValue * 100 / m_totalValue);
 }

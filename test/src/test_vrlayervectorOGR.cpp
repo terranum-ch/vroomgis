@@ -16,6 +16,7 @@
  ***************************************************************************/
 
 #include <gtest/gtest.h>
+#include <wx/file.h>
 
 #include "test_param.h"  //for test parameters
 #include "vrlayermanager.h"
@@ -202,4 +203,43 @@ TEST_F(LayerVectorOGR, GetDataThread) {
         EXPECT_EQ(myImg.GetBlue(50, 50), 0);
     }
     myDriver->Delete(myFileName.GetFullPath().mb_str(wxConvUTF8));
+}
+
+TEST_F(LayerVectorOGR, DrawSkipsUnsupportedGeometry) {
+    wxFileName myFileName(GetTestOutputDir(), "collection.geojson");
+    wxFile myFile(myFileName.GetFullPath(), wxFile::write);
+    ASSERT_TRUE(myFile.IsOpened());
+    myFile.Write(R"({"type": "FeatureCollection", "features": [
+        {"type": "Feature", "properties": {}, "geometry": {"type": "GeometryCollection", "geometries": [
+            {"type": "Point", "coordinates": [1, 1]}]}},
+        {"type": "Feature", "properties": {}, "geometry": {"type": "Point", "coordinates": [5, 5]}},
+        {"type": "Feature", "properties": {}, "geometry": {"type": "Point", "coordinates": [6, 6]}}]})");
+    myFile.Close();
+
+    vrLayerVectorOGR myLayer;
+    ASSERT_TRUE(myLayer.Open(myFileName, false));
+    vrRenderVector myRender;
+    wxBitmap myBmp(100, 100);
+    // the collection used to stop the drawing: the two points weren't drawn
+    EXPECT_TRUE(myLayer.GetData(&myBmp, vrRealRect(0, 10, 10, -10), 0.1, &myRender));
+    EXPECT_EQ(myLayer.GetObjectDrawn(), 2);
+}
+
+TEST_F(LayerVectorOGR, OpenWithoutLayerClosesDataset) {
+    // a SQLite database without layer opens, but has no layer 0
+    wxFileName myFileName(GetTestOutputDir(), "empty.sqlite");
+    if (myFileName.Exists()) {
+        wxRemoveFile(myFileName.GetFullPath());
+    }
+    GDALDriver* myDriver = GetGDALDriverManager()->GetDriverByName("SQLite");
+    ASSERT_TRUE(myDriver != nullptr);
+    GDALDataset* myDataset =
+        myDriver->Create(myFileName.GetFullPath().mb_str(wxConvUTF8), 0, 0, 0, GDT_Unknown, nullptr);
+    ASSERT_TRUE(myDataset != nullptr);
+    GDALClose(myDataset);
+
+    vrLayerVectorOGR myLayer;
+    EXPECT_FALSE(myLayer.Open(myFileName, false));
+    // the dataset used to stay open
+    EXPECT_TRUE(myLayer.m_dataset == nullptr);
 }

@@ -32,6 +32,8 @@ set(src_tests
         "src/test_vrshapeeditor.cpp"
         "src/test_vrviewerlayermanager.cpp"
         "src/test_vrviewertoc.cpp"
+        "src/test_vrserialize.cpp"
+        "src/test_tmpercent.cpp"
 )
 
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/src)

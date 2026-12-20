@@ -421,3 +421,45 @@ TEST_F(RasterDrawGDAL, PixelSizeWithoutGeoTransform) {
     EXPECT_DOUBLE_EQ(myLayer.GetPixelWidth(), 0.0);
     EXPECT_DOUBLE_EQ(myLayer.GetPixelHeight(), 0.0);
 }
+
+TEST_F(RasterDrawGDAL, BuildOverviewsRestoresConfig) {
+    wxFileName myFileName = CreateTiff("overviews.tif", 1, [](int band, int col, int row) {
+        return static_cast<GByte>(col);
+    });
+    ASSERT_TRUE(CPLGetConfigOption("USE_RRD", nullptr) == nullptr);
+    vrLayerRasterGDAL myLayer;
+    ASSERT_TRUE(myLayer.Open(myFileName, false));
+    wxArrayInt myFactors;
+    myFactors.Add(2);
+    EXPECT_TRUE(myLayer.BuildOverviews(myFactors, vrOVERVIEW_NEAREST));
+    // USE_RRD used to stay set for the whole process
+    EXPECT_TRUE(CPLGetConfigOption("USE_RRD", nullptr) == nullptr);
+    myLayer._Close();
+    wxRemoveFile(wxFileName(myFileName.GetPath(), "overviews.aux").GetFullPath());
+}
+
+TEST_F(RasterDrawGDAL, ReopenResetsExtent) {
+    wxFileName myFirst = CreateTiff("first.tif", 1, [](int band, int col, int row) { return static_cast<GByte>(1); });
+    // second raster: 10 x 5 pixels too, but shifted
+    wxFileName mySecond(GetTestOutputDir(), "second.tif");
+    {
+        GDALDataset* myDataset = GetGDALDriverManager()->GetDriverByName("GTiff")->Create(
+            mySecond.GetFullPath().mb_str(wxConvUTF8), 10, 5, 1, GDT_Byte, nullptr);
+        ASSERT_TRUE(myDataset != nullptr);
+        double myGeoTransform[6] = {100.0, 1.0, 0.0, 205.0, 0.0, -1.0};
+        myDataset->SetGeoTransform(myGeoTransform);
+        GDALClose(myDataset);
+        m_files.Add(mySecond.GetFullPath());
+    }
+
+    vrLayerRasterGDAL myLayer;
+    vrRealRect myExtent;
+    ASSERT_TRUE(myLayer.Open(myFirst, false));
+    ASSERT_TRUE(myLayer.GetExtent(myExtent));
+    EXPECT_DOUBLE_EQ(myExtent.GetLeft(), 0);
+
+    ASSERT_TRUE(myLayer.Open(mySecond, false));
+    ASSERT_TRUE(myLayer.GetExtent(myExtent));
+    // used to give the extent of the first raster
+    EXPECT_DOUBLE_EQ(myExtent.GetLeft(), 100);
+}

@@ -35,6 +35,7 @@ const wxString vrSERIAL_AUXSEP = _T("§");
 class vrSerialize {
   private:
     bool m_outdirection;
+    bool m_ok;
     wxString m_stream;
     wxStringTokenizer m_divStream;
 
@@ -56,6 +57,10 @@ class vrSerialize {
 
     int ReadInt(const wxString& part);
 
+    static wxString Escape(const wxString& value);
+
+    static wxString Unescape(const wxString& value);
+
     bool ReadStream(wxString& part);
 
   protected:
@@ -69,8 +74,6 @@ class vrSerialize {
     }
 
     virtual vrSerialize& operator<<(bool value);
-
-    virtual vrSerialize& operator<<(wxString value);
 
     virtual vrSerialize& operator<<(const wxString& value);
 
@@ -100,8 +103,9 @@ class vrSerialize {
 
     bool IsStoring();
 
+    // false if a value couldn't be read (missing or invalid)
     bool IsOk() {
-        return true;
+        return m_ok;
     }
 
     // for compatibility with wxSerialize

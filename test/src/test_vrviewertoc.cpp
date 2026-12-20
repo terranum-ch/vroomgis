@@ -23,6 +23,7 @@
 #include "vrlayermanager.h"
 #include "vrlayervector.h"
 #include "vrrenderer.h"
+#include "vrviewerdisplay.h"
 #include "vrviewerlayermanager.h"
 #include "vrviewertoc.h"
 // clang-format on
@@ -202,4 +203,23 @@ TEST_F(ViewerTOCTree, DragGroupIntoItsContent) {
     EXPECT_EQ(AllItems().GetCount(), myCount);
     EXPECT_TRUE(GroupItem("G").IsOk());
     EXPECT_EQ(TreeRenderers().size(), 3u);
+}
+
+// The display and the TOC control are child windows: they may be destroyed with their parent before the layer
+// manager (which used to delete them a second time).
+TEST(ViewerTeardown, ParentWindowDestroyedFirst) {
+#ifdef __WXGTK__
+    GTEST_SKIP() << "Needs a GUI toolkit initialised";
+#endif
+    wxFrame* myFrame = new wxFrame(nullptr, wxID_ANY, "teardown");
+    vrViewerDisplay* myDisplay = new vrViewerDisplay(myFrame);
+    vrViewerTOCTree* myToc = new vrViewerTOCTree(myFrame, wxID_ANY);
+    vrLayerManager* myManager = new vrLayerManager();
+    vrViewerLayerManager* myViewer = new vrViewerLayerManager(myManager, nullptr, myDisplay, myToc);
+    ASSERT_TRUE(myViewer->GetDisplay() == myDisplay);
+
+    delete myFrame;  // destroys the display and the tree control
+    EXPECT_TRUE(myViewer->GetDisplay() == nullptr);
+    EXPECT_TRUE(myToc->GetControl() == nullptr);
+    delete myManager;  // deletes the viewer manager and the TOC
 }

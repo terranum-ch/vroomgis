@@ -64,3 +64,18 @@ TEST(Render, RenderGetTransparencyChar) {
     EXPECT_EQ(mypRender->GetTransparency(), 50);
 #endif
 }
+TEST(Render, ColtopEmptyStretch) {
+    // stretch min == max: used to divide by zero (NaN saturation)
+    vrRenderRasterColtop myRender;
+    myRender.SetColorStretchMin(40);
+    myRender.SetColorStretchMax(40);
+    wxImage::RGBValue myDip = myRender.GetColorFromDipDir(40, 90);
+    wxImage::RGBValue myCircle = myRender.GetColorFromCircleCoord(wxPoint(10, 10), 100);
+    EXPECT_EQ(myCircle.red, 255);
+    EXPECT_EQ(myCircle.green, 255);
+    EXPECT_EQ(myCircle.blue, 255);
+    // no saturation: white
+    EXPECT_EQ(myDip.red, 255);
+    EXPECT_EQ(myDip.green, 255);
+    EXPECT_EQ(myDip.blue, 255);
+}
