@@ -4,7 +4,7 @@ from conan.tools.cmake import CMake, CMakeToolchain, cmake_layout
 
 class vroomgis(ConanFile):
     name = "vroomgis"
-    version = "1.1"
+    version = "1.2"
     settings = "os", "compiler", "build_type", "arch"
     generators = "CMakeDeps"
 
