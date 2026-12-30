@@ -41,6 +41,7 @@ class vrRenderer {
     vrRender* m_render;
     vrLabel* m_label;
     bool m_visible;
+    bool m_hiddenByGroup;
     bool m_inEdition;
 
     bool _IsCorrectRender();
@@ -56,7 +57,11 @@ class vrRenderer {
 
     inline vrLabel* GetLabel();
 
+    // visibility of the layer itself (check box of the TOC)
     inline const bool GetVisible() const;
+
+    // true if the layer is drawn on the map: visible and not in a hidden group of the TOC
+    inline const bool IsDisplayed() const;
 
     bool GetBitmapDataThread(wxImage* bmp, const vrRealRect& coord, double pxsize, long& vectorcount);
 
@@ -68,6 +73,10 @@ class vrRenderer {
     void SetLabel(vrLabel* value);
 
     void SetVisible(bool value);
+
+    void SetHiddenByGroup(bool value);
+
+    inline const bool IsHiddenByGroup() const;
 
     inline const bool IsInEdition() const;
 
@@ -88,6 +97,14 @@ inline vrLabel* vrRenderer::GetLabel() {
 
 inline const bool vrRenderer::GetVisible() const {
     return m_visible;
+}
+
+inline const bool vrRenderer::IsDisplayed() const {
+    return m_visible && !m_hiddenByGroup;
+}
+
+inline const bool vrRenderer::IsHiddenByGroup() const {
+    return m_hiddenByGroup;
 }
 
 inline const bool vrRenderer::IsInEdition() const {

@@ -137,7 +137,7 @@ bool vrViewerLayerManager::Add(long pos, vrLayer* layer, vrRender* render, vrLab
     if (visible && !m_computeExtentStatus && !m_userDefinedExtent) {
         m_computeExtentStatus = true;
         for (unsigned int i = 0; i < m_renderers.GetCount(); i++) {
-            if (m_renderers.Item(i)->GetVisible()) {
+            if (m_renderers.Item(i)->IsDisplayed()) {
                 m_computeExtentStatus = false;
                 break;
             }
@@ -541,7 +541,7 @@ bool vrViewerLayerManager::_BitmapArrayInit() {
 
     for (unsigned int i = 0; i < m_renderers.GetCount(); i++) {
         // create image only for visible layers
-        if (m_renderers.Item(i)->GetVisible()) {
+        if (m_renderers.Item(i)->IsDisplayed()) {
             wxImage* myImage = new wxImage(myDisplaySize);
             /*if (myImage->HasAlpha() == false) {
                 myImage->InitAlpha();
@@ -588,7 +588,7 @@ bool vrViewerLayerManager::_GetLayersData(long& vectorcount) {
     wxArrayInt myInvalidRaster;
     int iTotLayers = m_renderers.GetCount();
     for (int i = iTotLayers - 1; i >= 0; i--) {
-        if (m_renderers.Item(i)->GetVisible()) {
+        if (m_renderers.Item(i)->IsDisplayed()) {
             long myVectorCount = 0;
             if (!m_renderers.Item(i)->GetBitmapDataThread(m_images.Item(iImageIndex), myCoordinate->GetExtent(),
                                                           myCoordinate->GetPixelSize(), myVectorCount)) {
@@ -632,7 +632,7 @@ bool vrViewerLayerManager::_GetLayersExtent(bool onlyvisible) {
         if (myRenderer == nullptr) {
             continue;
         }
-        if (!myRenderer->GetVisible()) {
+        if (!myRenderer->IsDisplayed()) {
             continue;
         }
 
@@ -654,7 +654,7 @@ bool vrViewerLayerManager::_GetLayersExtent(bool onlyvisible) {
             continue;
         }
 
-        if (!myRenderer->GetVisible() && onlyvisible) {
+        if (!myRenderer->IsDisplayed() && onlyvisible) {
             continue;
         }
 
@@ -741,7 +741,7 @@ int vrViewerLayerManager::_Reload(long& vectorcount, long& drawnvertex, long& sk
     int iShownLayer = 0;
     int iTotLayers = m_renderers.GetCount();
     for (int i = iTotLayers - 1; i >= 0; i--) {
-        if (m_renderers.Item(i)->GetVisible()) {
+        if (m_renderers.Item(i)->IsDisplayed()) {
             long myVectorCount = 0;
             long myVertexDrawn = 0;
             long myVertexSkipped = 0;

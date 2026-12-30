@@ -1,6 +1,6 @@
 /***************************************************************************
  vrrenderer.cpp
-                    
+
  -------------------
  copyright            : (C) 2009 CREALP Lucien Schreiber
  email                : lucien.schreiber at crealp dot vs dot ch
@@ -111,6 +111,7 @@ vrRenderer::vrRenderer(vrLayer* layer, vrRender* render, vrLabel* label) {
 
     // setting visible status on true
     SetVisible(true);
+    SetHiddenByGroup(false);
     SetInEdition(false);
 
     // create default render and label if null
@@ -151,8 +152,7 @@ vrRenderer::vrRenderer(vrLayer* layer, vrRender* render, vrLabel* label) {
                     // GetActiveLayerType() is the layer index (".c2p 2" opens layer 2): only 0 (dips) and
                     // 1 (polygons) have a dedicated render. Fall back to a generic vector render, so that
                     // m_render is never left uninitialized.
-                    wxLogError(_("Unsupported C2P layer type: %d, using a default vector render"),
-                               (int)myLayerType);
+                    wxLogError(_("Unsupported C2P layer type: %d, using a default vector render"), (int)myLayerType);
                     m_render = new vrRenderVector();
                 }
             } break;
@@ -184,7 +184,7 @@ vrRenderer::~vrRenderer() {
 
 bool vrRenderer::GetBitmapDataThread(wxImage* bmp, const vrRealRect& coord, double pxsize, long& vectorcount) {
     wxASSERT(bmp);
-    wxASSERT(GetVisible());
+    wxASSERT(IsDisplayed());
 
     // TODO: GetRender and GetLabel aren't working in thread mode
     // we should create copy and send them to the get layer function
@@ -200,7 +200,7 @@ bool vrRenderer::GetBitmapDataThread(wxImage* bmp, const vrRealRect& coord, doub
 bool vrRenderer::GetBitmapData(wxBitmap* bmp, const vrRealRect& coord, double pxsize, long& vectorcount,
                                long& drawnvertex, long& skippedvertex) {
     wxASSERT(bmp);
-    wxASSERT(GetVisible());
+    wxASSERT(IsDisplayed());
 
     bool bValue = GetLayer()->GetData(bmp, coord, pxsize, GetRender(), GetLabel());
     vectorcount = 0;
@@ -222,6 +222,10 @@ void vrRenderer::SetLabel(vrLabel* value) {
 
 void vrRenderer::SetVisible(bool value) {
     m_visible = value;
+}
+
+void vrRenderer::SetHiddenByGroup(bool value) {
+    m_hiddenByGroup = value;
 }
 
 void vrRenderer::SetInEdition(bool value) {

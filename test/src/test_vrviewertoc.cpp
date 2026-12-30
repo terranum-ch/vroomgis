@@ -370,7 +370,7 @@ TEST_F(ViewerTOCTree, LayerImages) {
     vrLayerVector* myLayer = static_cast<vrLayerVector*>(m_renderers[0]->GetLayer());
     for (const auto& myType : myTypes) {
         myLayer->m_geometryType = myType.first;
-        EXPECT_EQ(m_toc->_GetLayerImage(m_renderers[0]), myType.second) << myType.first;
+        EXPECT_EQ(m_toc->GetLayerImage(m_renderers[0]), myType.second) << myType.first;
     }
 
     // rasters: elevations (float) and image (3 bands, 8 bits)
@@ -405,6 +405,79 @@ TEST_F(ViewerTOCTree, StateAndImageKeptWhenMoved) {
     EXPECT_TRUE(m_toc->_IsVisible(ItemOf(m_renderers[2])));
     EXPECT_EQ(m_toc->m_tree->GetItemImage(GroupItem("G")), vrVIEWERTOC_IMAGE_GROUP);
     EXPECT_EQ(m_toc->m_tree->GetItemImage(ItemOf(m_renderers[0])), vrVIEWERTOC_IMAGE_POINT);
+}
+
+TEST_F(ViewerTOCTree, HiddenGroupKeepsLayersState) {
+    // tree: 2, G(H(1), 0) with 0 unchecked
+    ASSERT_TRUE(m_toc->AddGroup("G"));
+    ASSERT_TRUE(m_toc->AddGroup("H"));
+    Drag(ItemOf(m_renderers[1]), GroupItem("H"));
+    Drag(GroupItem("H"), GroupItem("G"));
+    Drag(ItemOf(m_renderers[0]), GroupItem("G"));
+    m_toc->_SetVisible(ItemOf(m_renderers[0]), false);
+
+    auto CheckBoxesUnchanged = [&]() {
+        EXPECT_FALSE(m_renderers[0]->GetVisible());
+        EXPECT_FALSE(m_toc->_IsVisible(ItemOf(m_renderers[0])));
+        EXPECT_TRUE(m_renderers[1]->GetVisible());
+        EXPECT_TRUE(m_toc->_IsVisible(ItemOf(m_renderers[1])));
+        EXPECT_TRUE(m_toc->_IsVisible(GroupItem("H")));
+    };
+
+    m_toc->_SetVisible(GroupItem("G"), false);
+    CheckBoxesUnchanged();
+    EXPECT_FALSE(m_renderers[0]->IsDisplayed());
+    EXPECT_FALSE(m_renderers[1]->IsDisplayed());  // hidden by G, through H
+    EXPECT_TRUE(m_renderers[2]->IsDisplayed());
+
+    // a layer checked in a hidden group stays hidden
+    m_toc->_SetVisible(ItemOf(m_renderers[0]), true);
+    EXPECT_FALSE(m_renderers[0]->IsDisplayed());
+    m_toc->_SetVisible(ItemOf(m_renderers[0]), false);
+
+    m_toc->_SetVisible(GroupItem("G"), true);
+    CheckBoxesUnchanged();
+    EXPECT_FALSE(m_renderers[0]->IsDisplayed());
+    EXPECT_TRUE(m_renderers[1]->IsDisplayed());
+}
+
+TEST_F(ViewerTOCTree, HiddenGroupContentChanges) {
+    ASSERT_TRUE(m_toc->AddGroup("G"));
+    m_toc->_SetVisible(GroupItem("G"), false);
+
+    // moved into the hidden group (the last layer: the order doesn't change), then out of it
+    Drag(ItemOf(m_renderers[2]), GroupItem("G"));
+    EXPECT_FALSE(m_renderers[2]->IsDisplayed());
+    m_toc->_MoveToEnd(ItemOf(m_renderers[2]));
+    EXPECT_TRUE(m_renderers[2]->IsDisplayed());
+
+    // added between two layers of the hidden group
+    Drag(ItemOf(m_renderers[0]), GroupItem("G"));
+    Drag(ItemOf(m_renderers[1]), GroupItem("G"));
+    ASSERT_TRUE(m_viewerManager->Add(1, m_renderers[0]->GetLayer()));
+    vrRenderer* myAdded = m_viewerManager->GetRenderer(1);
+    ASSERT_EQ(m_toc->m_tree->GetItemParent(ItemOf(myAdded)), GroupItem("G"));
+    EXPECT_TRUE(myAdded->GetVisible());
+    EXPECT_FALSE(myAdded->IsDisplayed());
+
+    // saved, removed and restored
+    std::vector<vrViewerTOCNode> myStructure = m_toc->GetStructure();
+    m_toc->ClearGroups();
+    EXPECT_TRUE(m_renderers[0]->IsDisplayed());
+    m_toc->SetStructure(myStructure);
+    EXPECT_FALSE(m_renderers[0]->IsDisplayed());
+    EXPECT_TRUE(m_renderers[0]->GetVisible());
+
+    m_toc->m_tree->SelectItem(GroupItem("G"));
+    wxCommandEvent myEvent;
+    m_toc->OnRemoveGroup(myEvent);
+    EXPECT_TRUE(m_renderers[0]->IsDisplayed());
+}
+
+TEST_F(ViewerTOCTree, AddLayerImage) {
+    int myFirst = m_toc->AddLayerImage(wxBitmapBundle::FromBitmap(wxBitmap(16, 16)));
+    EXPECT_EQ(myFirst, vrVIEWERTOC_IMAGE_COLTOP + 1);
+    EXPECT_EQ(m_toc->AddLayerImage(wxBitmapBundle::FromBitmap(wxBitmap(16, 16))), myFirst + 1);
 }
 
 TEST_F(ViewerTOCTree, GroupMenu) {

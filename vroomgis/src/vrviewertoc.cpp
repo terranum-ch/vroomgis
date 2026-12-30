@@ -615,12 +615,12 @@ bool vrViewerTOCTree::_IsDescendant(wxTreeItemId item, wxTreeItemId ancestor) {
 
 void vrViewerTOCTree::_InitBitmapList() {
     // same order as vrVIEWERTOC_IMAGES_TYPES
-    wxVector<wxBitmapBundle> myImages;
+    m_images.clear();
     for (vrBitmaps::ID_TOC myId : {vrBitmaps::FOLDER, vrBitmaps::POINT, vrBitmaps::LINE, vrBitmaps::POLYGON,
                                    vrBitmaps::RASTER, vrBitmaps::ELEVATION, vrBitmaps::COLTOP}) {
-        myImages.push_back(vrBitmaps::GetTocBundle(myId));
+        m_images.push_back(vrBitmaps::GetTocBundle(myId));
     }
-    m_tree->SetImages(myImages);
+    m_tree->SetImages(m_images);
 
     // same order as vrVIEWERTOC_STATES_TYPES
     wxVector<wxBitmapBundle> myStates;
@@ -629,8 +629,14 @@ void vrViewerTOCTree::_InitBitmapList() {
     m_tree->SetStateImages(myStates);
 }
 
+int vrViewerTOCTree::AddLayerImage(const wxBitmapBundle& image) {
+    m_images.push_back(image);
+    m_tree->SetImages(m_images);
+    return (int)m_images.size() - 1;
+}
+
 // icon for the type of the layer
-vrVIEWERTOC_IMAGES_TYPES vrViewerTOCTree::_GetLayerImage(vrRenderer* renderer) {
+int vrViewerTOCTree::GetLayerImage(vrRenderer* renderer) {
     vrLayer* myLayer = renderer->GetLayer();
     wxASSERT(myLayer);
     switch (myLayer->GetType()) {
@@ -784,7 +790,7 @@ wxTreeItemId vrViewerTOCTree::_InsertNode(wxTreeItemId parent, wxTreeItemId prev
         myData->m_renderer = node.m_renderer;
         wxTreeItemId myItem = _InsertAfter(parent, previous,
                                            node.m_renderer->GetLayer()->GetDisplayName().GetFullName(),
-                                           _GetLayerImage(node.m_renderer), node.m_renderer->GetVisible(), myData);
+                                           GetLayerImage(node.m_renderer), node.m_renderer->GetVisible(), myData);
         if (node.m_renderer->IsInEdition()) {
             m_tree->SetItemFont(myItem, m_tree->GetFont().Underlined());
         }
@@ -856,7 +862,29 @@ void vrViewerTOCTree::_SetVisible(wxTreeItemId item, bool visible) {
         if (myRenderer != nullptr) {
             myRenderer->SetVisible(visible);
         }
+    } else {
+        // the layers of the group keep their own visibility
+        _UpdateHiddenByGroup(m_rootNode, false);
     }
+}
+
+// tell the layers if they are in a hidden group (at any level), returns true if the map changes
+bool vrViewerTOCTree::_UpdateHiddenByGroup(wxTreeItemId root, bool hidden) {
+    bool myChanged = false;
+    wxTreeItemIdValue cookie;
+    wxTreeItemId myItem = m_tree->GetFirstChild(root, cookie);
+    while (myItem.IsOk()) {
+        vrViewerTOCTreeData* myData = (vrViewerTOCTreeData*)m_tree->GetItemData(myItem);
+        if (myData->m_itemType == vrTREEDATA_TYPE_GROUP) {
+            myChanged |= _UpdateHiddenByGroup(myItem, hidden || !_IsVisible(myItem));
+        } else if (myData->m_renderer != nullptr) {
+            bool myWasDisplayed = myData->m_renderer->IsDisplayed();
+            myData->m_renderer->SetHiddenByGroup(hidden);
+            myChanged |= myWasDisplayed != myData->m_renderer->IsDisplayed();
+        }
+        myItem = m_tree->GetNextChild(root, cookie);
+    }
+    return myChanged;
 }
 
 bool vrViewerTOCTree::_IsVisible(wxTreeItemId item) {
@@ -866,6 +894,7 @@ bool vrViewerTOCTree::_IsVisible(wxTreeItemId item) {
 void vrViewerTOCTree::_ReorderFromTree() {
     // put the renderers in the order of the layers in the tree (groups included). The layers before the actual one
     // are already in place, so the actual layer is always moved up.
+    bool myNeedReload = _UpdateHiddenByGroup(m_rootNode, false);
     wxArrayTreeItemIds myIdList;
     _FillTreeList(m_rootNode, myIdList);
     int myLayerIndex = 0;
@@ -883,8 +912,14 @@ void vrViewerTOCTree::_ReorderFromTree() {
 
         if (iViewerLMIndex != myLayerIndex) {
             GetViewerLayerManager()->Move(iViewerLMIndex, myLayerIndex);
+            myNeedReload = false;  // done by Move()
         }
         myLayerIndex++;
+    }
+
+    // a layer was moved into or out of a hidden group but the order is the same
+    if (myNeedReload) {
+        ReloadData();
     }
 }
 
@@ -907,14 +942,7 @@ void vrViewerTOCTree::OnMouseDown(wxMouseEvent& event) {
             } break;
 
             case vrTREEDATA_TYPE_GROUP: {
-                bool visible = _IsVisible(clickedid);
-                _SetVisible(clickedid, !visible);
-
-                wxArrayTreeItemIds myIds;
-                _FillTreeList(clickedid, myIds);
-                for (unsigned int i = 0; i < myIds.GetCount(); i++) {
-                    _SetVisible(myIds.Item(i), !visible);
-                }
+                _SetVisible(clickedid, !_IsVisible(clickedid));
                 SymbologyModified();
                 ReloadData();
             } break;
@@ -1078,6 +1106,9 @@ void vrViewerTOCTree::OnRemoveGroup(wxCommandEvent& event) {
     }
     _RemoveGroup(myItem);
     SymbologyModified();
+    if (_UpdateHiddenByGroup(m_rootNode, false)) {
+        ReloadData();  // the group was hidden
+    }
 }
 
 void vrViewerTOCTree::OnDragStart(wxTreeEvent& event) {
@@ -1246,7 +1277,7 @@ bool vrViewerTOCTree::Add(int index, vrRenderer* renderer) {
     vrViewerTOCTreeData* myData = new vrViewerTOCTreeData();
     myData->m_itemType = vrTREEDATA_TYPE_LAYER;
     myData->m_renderer = renderer;
-    int myImage = _GetLayerImage(renderer);
+    int myImage = GetLayerImage(renderer);
     bool myVisible = renderer->GetVisible();
     wxString myName = renderer->GetLayer()->GetDisplayName().GetFullName();
 
@@ -1274,6 +1305,7 @@ bool vrViewerTOCTree::Add(int index, vrRenderer* renderer) {
         myParent = m_tree->GetItemParent(myNext);
     }
     _InsertAfter(myParent, m_tree->GetPrevSibling(myNext), myName, myImage, myVisible, myData);
+    _UpdateHiddenByGroup(m_rootNode, false);  // maybe added into a hidden group
     return true;
 }
 
@@ -1329,6 +1361,9 @@ void vrViewerTOCTree::ClearGroups() {
         }
         myItem = myNext;
     }
+    if (_UpdateHiddenByGroup(m_rootNode, false) && !IsFreezed()) {
+        ReloadData();
+    }
 }
 
 std::vector<vrViewerTOCNode> vrViewerTOCTree::GetStructure() {
@@ -1371,6 +1406,7 @@ void vrViewerTOCTree::SetStructure(const std::vector<vrViewerTOCNode>& structure
         myNode.m_renderer = myRenderer;
         myPrevious = _InsertNode(m_rootNode, myPrevious, myNode);
     }
+    _UpdateHiddenByGroup(m_rootNode, false);  // before reordering: no reload while frozen
     _ReorderFromTree();
 
     if (!myAlreadyFreezed) {

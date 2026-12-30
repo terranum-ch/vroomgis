@@ -202,6 +202,7 @@ class vrViewerTOCTree : public vrViewerTOC {
     wxWeakRef<wxTreeCtrl> m_tree;
     wxTreeItemId m_rootNode;
     bool m_useGroupMenu;
+    wxVector<wxBitmapBundle> m_images;
 
     wxTreeItemId _IndexToTree(wxTreeItemId root, const wxString& searchtext, vrVIEWERTOC_TREEDATA_TYPES searchtype);
 
@@ -214,8 +215,6 @@ class vrViewerTOCTree : public vrViewerTOC {
     bool _IsDescendant(wxTreeItemId item, wxTreeItemId ancestor);
 
     void _InitBitmapList();
-
-    vrVIEWERTOC_IMAGES_TYPES _GetLayerImage(vrRenderer* renderer);
 
     void _SetItemState(wxTreeItemId item, bool visible);
 
@@ -241,6 +240,8 @@ class vrViewerTOCTree : public vrViewerTOC {
     void _SetVisible(wxTreeItemId item, bool visible);
 
     bool _IsVisible(wxTreeItemId item);
+
+    bool _UpdateHiddenByGroup(wxTreeItemId root, bool hidden);
 
     void _ReorderFromTree();
 
@@ -281,6 +282,13 @@ class vrViewerTOCTree : public vrViewerTOC {
     // menu of a group, or of the empty area of the tree (ongroup is false).
     // CreateContextualMenu() is only called for the layers.
     virtual wxMenu* CreateGroupContextualMenu(bool ongroup);
+
+    // index of the icon of a layer: one of vrVIEWERTOC_IMAGES_TYPES, or an index returned by AddLayerImage().
+    // May be derived to use other icons.
+    virtual int GetLayerImage(vrRenderer* renderer);
+
+    // add an icon for the layers (16 x 16), returns its index
+    int AddLayerImage(const wxBitmapBundle& image);
 
   public:
     vrViewerTOCTree(wxWindow* parent, wxWindowID id, const wxPoint& pos = wxDefaultPosition,
