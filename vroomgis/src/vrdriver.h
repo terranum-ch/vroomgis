@@ -65,7 +65,7 @@ static const wxString vrDRIVERS_EXTENSION[] = {
     "*.*"            // vrDRIVER_USER_DEFINED
 };
 
-const wxString vrDRIVERS_GDAL_NAMES[] = {"ESRI Shapefile", "SQLite", "Memory", "GTiff", "JPEG", "AIG",
+const wxString vrDRIVERS_GDAL_NAMES[] = {"ESRI Shapefile", "SQLite", "MEM", "GTiff", "JPEG", "AIG",
                                          "C2D",            "AAIGrid", "GS7BG", "WMS",   "MEM",  ""};
 
 const wxString vrDRIVERS_NAMES[] = {"Shapefiles",
