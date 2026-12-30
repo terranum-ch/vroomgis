@@ -6,6 +6,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## v1.3.XXX - Unreleased
 
+### Added
+- Tree TOC: groups can be renamed and removed (their layers are kept) from the contextual menu, and added from the empty area of the tree.
+- Tree TOC: `GetStructure()`, `SetStructure()` and `ClearGroups()`, to save and restore the groups.
+- Tree TOC: dropping a layer or a group on the empty area moves it out of its group, at the end.
+
+### Changed
+- Tree TOC: the contextual menu of a group is created by `CreateGroupContextualMenu()`. `CreateContextualMenu()` is no longer called with a null renderer.
+- Tree TOC: `SymbologyModified()` is also called when a group is added, renamed or removed.
+
+### Fixed
+- Tree TOC: position of a layer added while the tree contains groups.
 
 
 ## v1.2.648 - 2026-12-20

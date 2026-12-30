@@ -27,6 +27,8 @@
 
 #include <wx/treectrl.h>
 
+#include <vector>
+
 class vrRenderer;
 
 class vrViewerLayerManager;
@@ -42,6 +44,8 @@ const int vrID_POPUP_BRUSH_SOLID = wxID_HIGHEST + 6 + vrID_VIEWERTOC_BASE;
 const int vrID_POPUP_BRUSH_TRANSPARENT = wxID_HIGHEST + 7 + vrID_VIEWERTOC_BASE;
 const int vrID_POPUP_BRUSH_BDIAGONAL = wxID_HIGHEST + 8 + vrID_VIEWERTOC_BASE;
 const int vrID_POPUP_GROUP_ADD = wxID_HIGHEST + 9 + vrID_VIEWERTOC_BASE;
+const int vrID_POPUP_GROUP_RENAME = wxID_HIGHEST + 10 + vrID_VIEWERTOC_BASE;
+const int vrID_POPUP_GROUP_REMOVE = wxID_HIGHEST + 11 + vrID_VIEWERTOC_BASE;
 
 class vrViewerTOC {
   private:
@@ -172,6 +176,17 @@ class vrViewerTOCTreeData : public wxTreeItemData {
     vrRenderer* m_renderer;
 };
 
+/************************************ vrViewerTOCNode **********************************************/
+// Description of a tree item (layer or group), used to save and restore the groups of a vrViewerTOCTree.
+struct vrViewerTOCNode {
+    vrVIEWERTOC_TREEDATA_TYPES m_itemType = vrTREEDATA_TYPE_INVALID;
+    vrRenderer* m_renderer = nullptr;         // layers only, not owned
+    wxString m_name;                          // groups only
+    bool m_visible = true;                    // groups only, the visibility of a layer belongs to its renderer
+    bool m_expanded = false;                  // groups only
+    std::vector<vrViewerTOCNode> m_children;  // groups only
+};
+
 /************************************ vrViewerTOCTree **********************************************/
 class vrViewerTOCTree : public vrViewerTOC {
   private:
@@ -199,6 +214,19 @@ class vrViewerTOCTree : public vrViewerTOC {
 
     void _MoveLayer(wxTreeItemId origin, wxTreeItemId destination);
 
+    void _MoveToEnd(wxTreeItemId origin);
+
+    wxTreeItemId _InsertAfter(wxTreeItemId parent, wxTreeItemId previous, const wxString& text, int image,
+                              vrViewerTOCTreeData* data);
+
+    vrViewerTOCNode _GetNode(wxTreeItemId item);
+
+    wxTreeItemId _InsertNode(wxTreeItemId parent, wxTreeItemId previous, const vrViewerTOCNode& node);
+
+    vrViewerTOCNode _FilterNode(const vrViewerTOCNode& node, std::vector<vrRenderer*>& remaining);
+
+    void _RemoveGroup(wxTreeItemId group);
+
     void _SetVisible(wxTreeItemId item, bool visible);
 
     bool _IsVisible(wxTreeItemId item);
@@ -208,6 +236,8 @@ class vrViewerTOCTree : public vrViewerTOC {
     void OnMouseDown(wxMouseEvent& event);
 
     void OnItemRightDown(wxTreeEvent& event);
+
+    void OnMouseRightDown(wxMouseEvent& event);
 
     void OnSetColorPen(wxCommandEvent& event);
 
@@ -221,6 +251,10 @@ class vrViewerTOCTree : public vrViewerTOC {
 
     void OnNewGroup(wxCommandEvent& event);
 
+    void OnRenameGroup(wxCommandEvent& event);
+
+    void OnRemoveGroup(wxCommandEvent& event);
+
     // dragging functions
     wxTreeItemId m_dragItemID;
 
@@ -229,6 +263,13 @@ class vrViewerTOCTree : public vrViewerTOC {
     void OnDragStop(wxTreeEvent& event);
 
     void OnEditStart(wxTreeEvent& event);
+
+    void OnEditStop(wxTreeEvent& event);
+
+  protected:
+    // menu of a group, or of the empty area of the tree (ongroup is false).
+    // CreateContextualMenu() is only called for the layers.
+    virtual wxMenu* CreateGroupContextualMenu(bool ongroup);
 
   public:
     vrViewerTOCTree(wxWindow* parent, wxWindowID id, const wxPoint& pos = wxDefaultPosition,
@@ -253,6 +294,16 @@ class vrViewerTOCTree : public vrViewerTOC {
     virtual bool SetNormalStyle(int index);
 
     bool AddGroup(const wxString& name);
+
+    // remove all the groups, their layers are kept in the same order
+    void ClearGroups();
+
+    // layers and groups, in the tree order
+    std::vector<vrViewerTOCNode> GetStructure();
+
+    // rebuild the tree and reorder the layers accordingly. Layers that aren't in the structure are added at the end,
+    // renderers that aren't in the viewer layer manager are ignored.
+    void SetStructure(const std::vector<vrViewerTOCNode>& structure);
 
     void SetUseGroupMenu(bool value) {
         m_useGroupMenu = value;

@@ -21,6 +21,8 @@
 #include <wx/numdlg.h>    // number entry dialog
 #include <wx/renderer.h>  // wxRenderNative
 
+#include <algorithm>
+
 #include "vrbitmaps.h"
 #include "vrevent.h"
 #include "vrlayer.h"
@@ -709,6 +711,112 @@ void vrViewerTOCTree::_MoveLayer(wxTreeItemId origin, wxTreeItemId destination) 
     _ReorderFromTree();
 }
 
+void vrViewerTOCTree::_MoveToEnd(wxTreeItemId origin) {
+    _CopyTreeItems(origin, m_rootNode);
+    m_tree->Delete(origin);
+    _ReorderFromTree();
+}
+
+// insert an item after previous, or as the first child if previous isn't valid
+wxTreeItemId vrViewerTOCTree::_InsertAfter(wxTreeItemId parent, wxTreeItemId previous, const wxString& text, int image,
+                                           vrViewerTOCTreeData* data) {
+    if (previous.IsOk()) {
+        return m_tree->InsertItem(parent, previous, text, image, -1, data);
+    }
+    return m_tree->PrependItem(parent, text, image, -1, data);
+}
+
+vrViewerTOCNode vrViewerTOCTree::_GetNode(wxTreeItemId item) {
+    vrViewerTOCTreeData* myData = (vrViewerTOCTreeData*)m_tree->GetItemData(item);
+    wxASSERT(myData);
+
+    vrViewerTOCNode myNode;
+    myNode.m_itemType = myData->m_itemType;
+    myNode.m_renderer = myData->m_renderer;
+    myNode.m_name = m_tree->GetItemText(item);
+    myNode.m_visible = _IsVisible(item);
+    myNode.m_expanded = m_tree->ItemHasChildren(item) && m_tree->IsExpanded(item);
+
+    wxTreeItemIdValue cookie;
+    wxTreeItemId myChild = m_tree->GetFirstChild(item, cookie);
+    while (myChild.IsOk()) {
+        myNode.m_children.push_back(_GetNode(myChild));
+        myChild = m_tree->GetNextChild(item, cookie);
+    }
+    return myNode;
+}
+
+wxTreeItemId vrViewerTOCTree::_InsertNode(wxTreeItemId parent, wxTreeItemId previous, const vrViewerTOCNode& node) {
+    vrViewerTOCTreeData* myData = new vrViewerTOCTreeData();
+    myData->m_itemType = node.m_itemType;
+
+    if (node.m_itemType == vrTREEDATA_TYPE_LAYER) {
+        wxASSERT(node.m_renderer);
+        myData->m_checkedImgType = vrVIEWERTOC_IMAGE_CHECKED;
+        myData->m_renderer = node.m_renderer;
+        int myImage = node.m_renderer->GetVisible() ? vrVIEWERTOC_IMAGE_CHECKED : vrVIEWERTOC_IMAGE_UNCHECKED;
+        wxTreeItemId myItem = _InsertAfter(
+            parent, previous, node.m_renderer->GetLayer()->GetDisplayName().GetFullName(), myImage, myData);
+        if (node.m_renderer->IsInEdition()) {
+            m_tree->SetItemFont(myItem, m_tree->GetFont().Underlined());
+        }
+        return myItem;
+    }
+
+    myData->m_checkedImgType = vrVIEWERTOC_IMAGE_GROUP_ON;
+    int myImage = node.m_visible ? vrVIEWERTOC_IMAGE_GROUP_ON : vrVIEWERTOC_IMAGE_GROUP_OFF;
+    wxTreeItemId myGroup = _InsertAfter(parent, previous, node.m_name, myImage, myData);
+    wxTreeItemId myPrevious;
+    for (const vrViewerTOCNode& myChild : node.m_children) {
+        myPrevious = _InsertNode(myGroup, myPrevious, myChild);
+    }
+    if (node.m_expanded && !node.m_children.empty()) {
+        m_tree->Expand(myGroup);
+    }
+    return myGroup;
+}
+
+// copy of a node with only the groups and the layers in remaining. Those layers are removed from remaining, so that a
+// layer is never used twice. The returned type is invalid if the node itself must be ignored.
+vrViewerTOCNode vrViewerTOCTree::_FilterNode(const vrViewerTOCNode& node, std::vector<vrRenderer*>& remaining) {
+    vrViewerTOCNode myNode;
+    if (node.m_itemType == vrTREEDATA_TYPE_LAYER) {
+        std::vector<vrRenderer*>::iterator myFound = std::find(remaining.begin(), remaining.end(), node.m_renderer);
+        if (myFound == remaining.end()) {
+            return myNode;
+        }
+        remaining.erase(myFound);
+        myNode.m_itemType = vrTREEDATA_TYPE_LAYER;
+        myNode.m_renderer = node.m_renderer;
+        return myNode;
+    }
+
+    if (node.m_itemType == vrTREEDATA_TYPE_GROUP) {
+        myNode.m_itemType = vrTREEDATA_TYPE_GROUP;
+        myNode.m_name = node.m_name;
+        myNode.m_visible = node.m_visible;
+        myNode.m_expanded = node.m_expanded;
+        for (const vrViewerTOCNode& myChild : node.m_children) {
+            vrViewerTOCNode myFiltered = _FilterNode(myChild, remaining);
+            if (myFiltered.m_itemType != vrTREEDATA_TYPE_INVALID) {
+                myNode.m_children.push_back(myFiltered);
+            }
+        }
+    }
+    return myNode;
+}
+
+// remove a group, its content takes its place (the order of the layers doesn't change)
+void vrViewerTOCTree::_RemoveGroup(wxTreeItemId group) {
+    vrViewerTOCNode myNode = _GetNode(group);
+    wxTreeItemId myParent = m_tree->GetItemParent(group);
+    wxTreeItemId myPrevious = group;
+    for (const vrViewerTOCNode& myChild : myNode.m_children) {
+        myPrevious = _InsertNode(myParent, myPrevious, myChild);
+    }
+    m_tree->Delete(group);
+}
+
 void vrViewerTOCTree::_SetVisible(wxTreeItemId item, bool visible) {
     vrViewerTOCTreeData* myData = (vrViewerTOCTreeData*)m_tree->GetItemData(item);
     wxASSERT(myData);
@@ -806,18 +914,49 @@ void vrViewerTOCTree::OnItemRightDown(wxTreeEvent& event) {
     m_tree->SelectItem(event.GetItem());
     vrViewerTOCTreeData* myItemData = (vrViewerTOCTreeData*)m_tree->GetItemData(event.GetItem());
     wxASSERT(myItemData);
-    vrRenderer* myRenderer = nullptr;
+    wxMenu* myMenu = nullptr;
     if (myItemData->m_itemType == vrTREEDATA_TYPE_LAYER) {
         int myItemIndex = _TreeToIndex(event.GetItem(), vrTREEDATA_TYPE_LAYER);
-        myRenderer = GetViewerLayerManager()->GetRenderer(myItemIndex);
+        vrRenderer* myRenderer = GetViewerLayerManager()->GetRenderer(myItemIndex);
         wxASSERT(myRenderer);
+        myMenu = CreateContextualMenu(myRenderer, m_useGroupMenu);
+    } else {
+        myMenu = CreateGroupContextualMenu(true);
     }
-
-    wxMenu* myMenu = CreateContextualMenu(myRenderer, m_useGroupMenu);
     wxASSERT(myMenu);
     GetControl()->PopupMenu(myMenu);
     wxDELETE(myMenu);
     event.Skip();
+}
+
+// right click on the empty area: the items are handled by OnItemRightDown
+void vrViewerTOCTree::OnMouseRightDown(wxMouseEvent& event) {
+    int flags = 0;
+    if (!m_useGroupMenu || m_tree->HitTest(event.GetPosition(), flags).IsOk()) {
+        event.Skip();
+        return;
+    }
+    wxMenu* myMenu = CreateGroupContextualMenu(false);
+    wxASSERT(myMenu);
+    GetControl()->PopupMenu(myMenu);
+    wxDELETE(myMenu);
+}
+
+wxMenu* vrViewerTOCTree::CreateGroupContextualMenu(bool ongroup) {
+    wxMenu* myMenu = new wxMenu();
+    if (m_useGroupMenu) {
+        myMenu->Append(vrID_POPUP_GROUP_ADD, _("Add Group"));
+    }
+    if (!ongroup) {
+        return myMenu;
+    }
+    if (m_useGroupMenu) {
+        myMenu->Append(vrID_POPUP_GROUP_RENAME, _("Rename Group"));
+        myMenu->Append(vrID_POPUP_GROUP_REMOVE, _("Remove Group (keep layers)"));
+        myMenu->AppendSeparator();
+    }
+    myMenu->Append(vrID_POPUP_TRANSPARENCY, _("Set Transparency..."));
+    return myMenu;
 }
 
 void vrViewerTOCTree::OnSetColorPen(wxCommandEvent& event) {
@@ -900,6 +1039,27 @@ void vrViewerTOCTree::OnNewGroup(wxCommandEvent& event) {
         index++;
     }
     AddGroup(myGroupName);
+    SymbologyModified();
+}
+
+void vrViewerTOCTree::OnRenameGroup(wxCommandEvent& event) {
+    wxTreeItemId myItem = m_tree->GetSelection();
+    if (myItem.IsOk()) {
+        m_tree->EditLabel(myItem);  // see OnEditStart and OnEditStop
+    }
+}
+
+void vrViewerTOCTree::OnRemoveGroup(wxCommandEvent& event) {
+    wxTreeItemId myItem = m_tree->GetSelection();
+    if (!myItem.IsOk()) {
+        return;
+    }
+    vrViewerTOCTreeData* myData = (vrViewerTOCTreeData*)m_tree->GetItemData(myItem);
+    if (myData == nullptr || myData->m_itemType != vrTREEDATA_TYPE_GROUP) {
+        return;
+    }
+    _RemoveGroup(myItem);
+    SymbologyModified();
 }
 
 void vrViewerTOCTree::OnDragStart(wxTreeEvent& event) {
@@ -941,6 +1101,11 @@ void vrViewerTOCTree::OnDragStop(wxTreeEvent& event) {
     }
 
     if (myItemStop == nullptr || !myItemStop.IsOk()) {
+        // dropped on the empty area: moved out of its group, at the end. Dropping outside of the tree does nothing.
+        if (m_tree->GetScreenRect().Contains(wxGetMousePosition())) {
+            _MoveToEnd(myItemStart);
+            SymbologyModified();
+        }
         return;
     }
 
@@ -996,6 +1161,17 @@ void vrViewerTOCTree::OnEditStart(wxTreeEvent& event) {
     event.Skip();
 }
 
+void vrViewerTOCTree::OnEditStop(wxTreeEvent& event) {
+    if (event.IsEditCancelled()) {
+        return;
+    }
+    if (event.GetLabel().Strip(wxString::both).IsEmpty()) {
+        event.Veto();
+        return;
+    }
+    SymbologyModified();
+}
+
 vrViewerTOCTree::vrViewerTOCTree(wxWindow* parent, wxWindowID id, const wxPoint& pos, const wxSize& size, long style) {
     m_tree = new wxTreeCtrl(parent, id, pos, size, style);
     m_rootNode = m_tree->AddRoot("Project");
@@ -1005,11 +1181,15 @@ vrViewerTOCTree::vrViewerTOCTree(wxWindow* parent, wxWindowID id, const wxPoint&
     // connect event
     m_tree->Bind(wxEVT_LEFT_DOWN, &vrViewerTOCTree::OnMouseDown, this);
     m_tree->Bind(wxEVT_COMMAND_TREE_ITEM_RIGHT_CLICK, &vrViewerTOCTree::OnItemRightDown, this);
+    m_tree->Bind(wxEVT_RIGHT_DOWN, &vrViewerTOCTree::OnMouseRightDown, this);
     m_tree->Bind(wxEVT_COMMAND_TREE_BEGIN_DRAG, &vrViewerTOCTree::OnDragStart, this);
     m_tree->Bind(wxEVT_COMMAND_TREE_END_DRAG, &vrViewerTOCTree::OnDragStop, this);
     m_tree->Bind(wxEVT_COMMAND_TREE_BEGIN_LABEL_EDIT, &vrViewerTOCTree::OnEditStart, this);
+    m_tree->Bind(wxEVT_COMMAND_TREE_END_LABEL_EDIT, &vrViewerTOCTree::OnEditStop, this);
 
     m_tree->Bind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCTree::OnNewGroup, this, vrID_POPUP_GROUP_ADD);
+    m_tree->Bind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCTree::OnRenameGroup, this, vrID_POPUP_GROUP_RENAME);
+    m_tree->Bind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCTree::OnRemoveGroup, this, vrID_POPUP_GROUP_REMOVE);
     m_tree->Bind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCTree::OnSetTransparency, this, vrID_POPUP_TRANSPARENCY);
     m_tree->Bind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCTree::OnSetColorPen, this, vrID_POPUP_PEN_COLOR);
     m_tree->Bind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCTree::OnSetWidth, this, vrID_POPUP_DRAWING_WIDTH);
@@ -1025,11 +1205,15 @@ vrViewerTOCTree::~vrViewerTOCTree() {
     // disconnect event
     m_tree->Unbind(wxEVT_LEFT_DOWN, &vrViewerTOCTree::OnMouseDown, this);
     m_tree->Unbind(wxEVT_COMMAND_TREE_ITEM_RIGHT_CLICK, &vrViewerTOCTree::OnItemRightDown, this);
+    m_tree->Unbind(wxEVT_RIGHT_DOWN, &vrViewerTOCTree::OnMouseRightDown, this);
     m_tree->Unbind(wxEVT_COMMAND_TREE_BEGIN_DRAG, &vrViewerTOCTree::OnDragStart, this);
     m_tree->Unbind(wxEVT_COMMAND_TREE_END_DRAG, &vrViewerTOCTree::OnDragStop, this);
     m_tree->Unbind(wxEVT_COMMAND_TREE_BEGIN_LABEL_EDIT, &vrViewerTOCTree::OnEditStart, this);
+    m_tree->Unbind(wxEVT_COMMAND_TREE_END_LABEL_EDIT, &vrViewerTOCTree::OnEditStop, this);
 
     m_tree->Unbind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCTree::OnNewGroup, this, vrID_POPUP_GROUP_ADD);
+    m_tree->Unbind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCTree::OnRenameGroup, this, vrID_POPUP_GROUP_RENAME);
+    m_tree->Unbind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCTree::OnRemoveGroup, this, vrID_POPUP_GROUP_REMOVE);
     m_tree->Unbind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCTree::OnSetTransparency, this, vrID_POPUP_TRANSPARENCY);
     m_tree->Unbind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCTree::OnSetColorPen, this, vrID_POPUP_PEN_COLOR);
     m_tree->Unbind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCTree::OnSetWidth, this, vrID_POPUP_DRAWING_WIDTH);
@@ -1050,20 +1234,29 @@ bool vrViewerTOCTree::Add(int index, vrRenderer* renderer) {
         myImgStatus = vrVIEWERTOC_IMAGE_UNCHECKED;
     }
 
-    if (index >= (signed)m_tree->GetCount()) {
-        m_tree->AppendItem(m_rootNode, renderer->GetLayer()->GetDisplayName().GetFullName(), myImgStatus, -1, myData);
+    wxString myName = renderer->GetLayer()->GetDisplayName().GetFullName();
+
+    // if index is -1, insert at the begining.
+    if (index <= 0) {
+        m_tree->PrependItem(m_rootNode, myName, myImgStatus, -1, myData);
         return true;
     }
 
-    // if index is -1, insert at the begining.
-    if (index == -1) {
-        index = 0;
+    // index is a position in the viewer layer manager, not in the tree (which also contains groups). The renderer is
+    // already in the manager: insert the item before the one of the next layer.
+    wxTreeItemId myNext = _IndexToLayerItem(index + 1);
+    if (!myNext.IsOk()) {
+        m_tree->AppendItem(m_rootNode, myName, myImgStatus, -1, myData);
+        return true;
     }
 
-    m_tree->InsertItem(m_rootNode, index, renderer->GetLayer()->GetDisplayName().GetFullName(), myImgStatus, -1,
-                       myData);
-    // m_tree->SetItemState(myAddedId, wxTREE_ITEMSTATE_NONE);
-
+    // before the first layer of a group: insert before the group, not into it
+    wxTreeItemId myParent = m_tree->GetItemParent(myNext);
+    while (myParent != m_rootNode && !m_tree->GetPrevSibling(myNext).IsOk()) {
+        myNext = myParent;
+        myParent = m_tree->GetItemParent(myNext);
+    }
+    _InsertAfter(myParent, m_tree->GetPrevSibling(myNext), myName, myImgStatus, myData);
     return true;
 }
 
@@ -1104,6 +1297,69 @@ bool vrViewerTOCTree::AddGroup(const wxString& name) {
 
     m_tree->AppendItem(m_rootNode, name, myData->m_checkedImgType, -1, myData);
     return true;
+}
+
+void vrViewerTOCTree::ClearGroups() {
+    wxTreeItemIdValue cookie;
+    wxTreeItemId myItem = m_tree->GetFirstChild(m_rootNode, cookie);
+    while (myItem.IsOk()) {
+        wxTreeItemId myNext = m_tree->GetNextSibling(myItem);
+        vrViewerTOCTreeData* myData = (vrViewerTOCTreeData*)m_tree->GetItemData(myItem);
+        if (myData->m_itemType == vrTREEDATA_TYPE_GROUP) {
+            // the content takes the place of the group: continue with it, it may contain groups
+            wxTreeItemId myPrevious = m_tree->GetPrevSibling(myItem);
+            _RemoveGroup(myItem);
+            myNext = myPrevious.IsOk() ? m_tree->GetNextSibling(myPrevious) : m_tree->GetFirstChild(m_rootNode, cookie);
+        }
+        myItem = myNext;
+    }
+}
+
+std::vector<vrViewerTOCNode> vrViewerTOCTree::GetStructure() {
+    std::vector<vrViewerTOCNode> myStructure;
+    wxTreeItemIdValue cookie;
+    wxTreeItemId myItem = m_tree->GetFirstChild(m_rootNode, cookie);
+    while (myItem.IsOk()) {
+        myStructure.push_back(_GetNode(myItem));
+        myItem = m_tree->GetNextChild(m_rootNode, cookie);
+    }
+    return myStructure;
+}
+
+void vrViewerTOCTree::SetStructure(const std::vector<vrViewerTOCNode>& structure) {
+    wxASSERT(GetViewerLayerManager());
+    std::vector<vrRenderer*> myRemaining;
+    for (int i = 0; i < GetViewerLayerManager()->GetCount(); i++) {
+        myRemaining.push_back(GetViewerLayerManager()->GetRenderer(i));
+    }
+
+    // avoid a reload for each layer moved
+    bool myAlreadyFreezed = IsFreezed();
+    if (!myAlreadyFreezed) {
+        GetViewerLayerManager()->FreezeBegin();
+    }
+
+    m_dragItemID = wxTreeItemId();
+    m_tree->DeleteChildren(m_rootNode);
+    wxTreeItemId myPrevious;
+    for (const vrViewerTOCNode& myNode : structure) {
+        vrViewerTOCNode myFiltered = _FilterNode(myNode, myRemaining);
+        if (myFiltered.m_itemType != vrTREEDATA_TYPE_INVALID) {
+            myPrevious = _InsertNode(m_rootNode, myPrevious, myFiltered);
+        }
+    }
+    // every layer must stay in the tree
+    for (vrRenderer* myRenderer : myRemaining) {
+        vrViewerTOCNode myNode;
+        myNode.m_itemType = vrTREEDATA_TYPE_LAYER;
+        myNode.m_renderer = myRenderer;
+        myPrevious = _InsertNode(m_rootNode, myPrevious, myNode);
+    }
+    _ReorderFromTree();
+
+    if (!myAlreadyFreezed) {
+        GetViewerLayerManager()->FreezeEnd();
+    }
 }
 
 bool vrViewerTOCTree::SetEditStyle(int index) {

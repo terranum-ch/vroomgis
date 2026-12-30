@@ -17,6 +17,9 @@
 
 #include <gtest/gtest.h>
 
+#include <memory>
+#include <vector>
+
 // test_param.h first: it makes private members accessible
 #include "test_param.h"
 // clang-format off
@@ -199,6 +202,160 @@ TEST_F(ViewerTOCTree, DragGroupIntoItsContent) {
     EXPECT_EQ(AllItems().GetCount(), myCount);
     EXPECT_TRUE(GroupItem("G").IsOk());
     EXPECT_EQ(TreeRenderers().size(), 3u);
+}
+
+TEST_F(ViewerTOCTree, AddLayerWithGroups) {
+    // tree: G(0, 1), 2
+    ASSERT_TRUE(m_toc->AddGroup("G"));
+    Drag(ItemOf(m_renderers[0]), GroupItem("G"));
+    Drag(ItemOf(m_renderers[1]), GroupItem("G"));
+    Drag(ItemOf(m_renderers[2]), GroupItem("G"));
+    m_toc->_MoveToEnd(ItemOf(m_renderers[2]));
+    ASSERT_EQ(TreeRenderers(), ManagerRenderers());
+
+    // whatever the position, the tree and the drawing order must match
+    vrLayer* myLayer = m_renderers[0]->GetLayer();
+    for (int myPos : {-1, 0, 1, 2, 3, 5, 100}) {
+        ASSERT_TRUE(m_viewerManager->Add(myPos, myLayer));
+        EXPECT_EQ(TreeRenderers(), ManagerRenderers()) << "position " << myPos;
+    }
+}
+
+TEST_F(ViewerTOCTree, AddLayerBeforeGroup) {
+    // tree: 2, G(0, 1). A layer added before the first layer of the group isn't added into the group
+    ASSERT_TRUE(m_toc->AddGroup("G"));
+    Drag(ItemOf(m_renderers[0]), GroupItem("G"));
+    Drag(ItemOf(m_renderers[1]), GroupItem("G"));
+    ASSERT_TRUE(m_viewerManager->Add(1, m_renderers[0]->GetLayer()));
+    EXPECT_EQ(m_toc->m_tree->GetItemParent(ItemOf(m_viewerManager->GetRenderer(1))), m_toc->m_rootNode);
+    EXPECT_EQ(TreeRenderers(), ManagerRenderers());
+}
+
+TEST_F(ViewerTOCTree, MoveOutOfGroup) {
+    ASSERT_TRUE(m_toc->AddGroup("G"));
+    for (vrRenderer* myRenderer : m_renderers) {
+        Drag(ItemOf(myRenderer), GroupItem("G"));
+    }
+    m_toc->_MoveToEnd(ItemOf(m_renderers[0]));
+    EXPECT_EQ(m_toc->m_tree->GetItemParent(ItemOf(m_renderers[0])), m_toc->m_rootNode);
+    std::vector<vrRenderer*> myExpected = {m_renderers[1], m_renderers[2], m_renderers[0]};
+    EXPECT_EQ(TreeRenderers(), myExpected);
+    EXPECT_EQ(ManagerRenderers(), myExpected);
+}
+
+TEST_F(ViewerTOCTree, RemoveGroupKeepsLayers) {
+    // tree: 2, G(0, H(1))
+    ASSERT_TRUE(m_toc->AddGroup("G"));
+    ASSERT_TRUE(m_toc->AddGroup("H"));
+    Drag(ItemOf(m_renderers[0]), GroupItem("G"));
+    Drag(ItemOf(m_renderers[1]), GroupItem("H"));
+    Drag(GroupItem("H"), GroupItem("G"));
+    std::vector<vrRenderer*> myExpected = ManagerRenderers();
+
+    m_toc->m_tree->SelectItem(GroupItem("G"));
+    wxCommandEvent myEvent;
+    m_toc->OnRemoveGroup(myEvent);
+    EXPECT_FALSE(GroupItem("G").IsOk());
+    ASSERT_TRUE(GroupItem("H").IsOk());
+    EXPECT_EQ(m_toc->m_tree->GetItemParent(GroupItem("H")), m_toc->m_rootNode);
+    EXPECT_EQ(m_toc->m_tree->GetItemParent(ItemOf(m_renderers[1])), GroupItem("H"));
+    EXPECT_EQ(TreeRenderers(), myExpected);
+    EXPECT_EQ(ManagerRenderers(), myExpected);
+
+    // a layer isn't a group: nothing happens
+    m_toc->m_tree->SelectItem(ItemOf(m_renderers[0]));
+    m_toc->OnRemoveGroup(myEvent);
+    EXPECT_EQ(TreeRenderers(), myExpected);
+}
+
+TEST_F(ViewerTOCTree, ClearGroups) {
+    // tree: 2, G(H(1), 0), E()
+    ASSERT_TRUE(m_toc->AddGroup("G"));
+    ASSERT_TRUE(m_toc->AddGroup("H"));
+    ASSERT_TRUE(m_toc->AddGroup("E"));
+    Drag(ItemOf(m_renderers[1]), GroupItem("H"));
+    Drag(GroupItem("H"), GroupItem("G"));
+    Drag(ItemOf(m_renderers[0]), GroupItem("G"));
+    m_renderers[1]->SetVisible(false);
+    std::vector<vrRenderer*> myExpected = ManagerRenderers();
+
+    m_toc->ClearGroups();
+    EXPECT_EQ(AllItems().GetCount(), 3u);
+    EXPECT_EQ(TreeRenderers(), myExpected);
+    EXPECT_FALSE(m_toc->_IsVisible(ItemOf(m_renderers[1])));
+}
+
+TEST_F(ViewerTOCTree, StructureRoundTrip) {
+    // tree: 2, G(H(1), 0), E()
+    ASSERT_TRUE(m_toc->AddGroup("G"));
+    ASSERT_TRUE(m_toc->AddGroup("H"));
+    ASSERT_TRUE(m_toc->AddGroup("E"));
+    Drag(ItemOf(m_renderers[1]), GroupItem("H"));
+    Drag(GroupItem("H"), GroupItem("G"));
+    Drag(ItemOf(m_renderers[0]), GroupItem("G"));
+    m_toc->_SetVisible(GroupItem("H"), false);
+    m_toc->_SetVisible(ItemOf(m_renderers[1]), false);
+    m_toc->m_tree->Expand(GroupItem("G"));
+    std::vector<vrRenderer*> myExpected = ManagerRenderers();
+
+    std::vector<vrViewerTOCNode> myStructure = m_toc->GetStructure();
+    ASSERT_EQ(myStructure.size(), 3u);
+    EXPECT_EQ(myStructure[0].m_renderer, m_renderers[2]);
+    ASSERT_EQ(myStructure[1].m_children.size(), 2u);
+    EXPECT_EQ(myStructure[1].m_name, "G");
+    EXPECT_TRUE(myStructure[1].m_expanded);
+
+    // same layers in another order: SetStructure restores the groups and the drawing order
+    m_toc->ClearGroups();
+    Drag(ItemOf(m_renderers[0]), ItemOf(m_renderers[2]));
+    ASSERT_NE(ManagerRenderers(), myExpected);
+    m_toc->SetStructure(myStructure);
+    EXPECT_FALSE(m_toc->IsFreezed());
+    EXPECT_EQ(TreeRenderers(), myExpected);
+    EXPECT_EQ(ManagerRenderers(), myExpected);
+    EXPECT_EQ(m_toc->m_tree->GetItemParent(GroupItem("H")), GroupItem("G"));
+    EXPECT_EQ(m_toc->m_tree->GetItemParent(ItemOf(m_renderers[1])), GroupItem("H"));
+    EXPECT_TRUE(m_toc->m_tree->IsExpanded(GroupItem("G")));
+    EXPECT_FALSE(m_toc->_IsVisible(GroupItem("H")));
+    EXPECT_FALSE(m_toc->_IsVisible(ItemOf(m_renderers[1])));
+    EXPECT_TRUE(GroupItem("E").IsOk());
+}
+
+TEST_F(ViewerTOCTree, StructureIncomplete) {
+    // the third layer appears twice, an unknown renderer is present and two layers are missing
+    vrRenderer* myUnknown = reinterpret_cast<vrRenderer*>(this);  // never dereferenced
+    vrViewerTOCNode myGroup;
+    myGroup.m_itemType = vrTREEDATA_TYPE_GROUP;
+    myGroup.m_name = "G";
+    for (vrRenderer* myRenderer : {m_renderers[2], myUnknown, m_renderers[2]}) {
+        vrViewerTOCNode myNode;
+        myNode.m_itemType = vrTREEDATA_TYPE_LAYER;
+        myNode.m_renderer = myRenderer;
+        myGroup.m_children.push_back(myNode);
+    }
+
+    // already frozen, as when a project is loaded
+    m_viewerManager->FreezeBegin();
+    m_toc->SetStructure({myGroup});
+    m_viewerManager->FreezeEnd();
+    std::vector<vrRenderer*> myExpected = {m_renderers[2], m_renderers[0], m_renderers[1]};
+    EXPECT_EQ(TreeRenderers(), myExpected);
+    EXPECT_EQ(ManagerRenderers(), myExpected);
+}
+
+TEST_F(ViewerTOCTree, GroupMenu) {
+    std::unique_ptr<wxMenu> myMenu(m_toc->CreateGroupContextualMenu(true));
+    EXPECT_TRUE(myMenu->FindItem(vrID_POPUP_GROUP_REMOVE) == nullptr);
+    EXPECT_TRUE(myMenu->FindItem(vrID_POPUP_TRANSPARENCY) != nullptr);
+
+    m_toc->SetUseGroupMenu(true);
+    myMenu.reset(m_toc->CreateGroupContextualMenu(true));
+    EXPECT_TRUE(myMenu->FindItem(vrID_POPUP_GROUP_RENAME) != nullptr);
+    EXPECT_TRUE(myMenu->FindItem(vrID_POPUP_GROUP_REMOVE) != nullptr);
+
+    myMenu.reset(m_toc->CreateGroupContextualMenu(false));
+    EXPECT_TRUE(myMenu->FindItem(vrID_POPUP_GROUP_ADD) != nullptr);
+    EXPECT_TRUE(myMenu->FindItem(vrID_POPUP_GROUP_REMOVE) == nullptr);
 }
 
 // The display and the TOC control are child windows: they may be destroyed with their parent before the layer
