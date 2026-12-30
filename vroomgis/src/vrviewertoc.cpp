@@ -17,16 +17,16 @@
 #include "vrviewertoc.h"
 
 #include <wx/colordlg.h>  // colour dialog
-#include <wx/imaglist.h>  // images list
 #include <wx/numdlg.h>    // number entry dialog
-#include <wx/renderer.h>  // wxRenderNative
 
 #include <algorithm>
 
 #include "vrbitmaps.h"
 #include "vrevent.h"
 #include "vrlayer.h"
+#include "vrlayerraster.h"
 #include "vrlayervector.h"
+#include "vrlayervectorc2p.h"
 #include "vrrender.h"
 #include "vrrendervectorc2p.h"
 #include "vrviewerlayermanager.h"
@@ -523,7 +523,6 @@ wxControl* vrViewerTOCList::GetControl() {
 /************************************ vrViewerTOCTreeData ******************************************/
 vrViewerTOCTreeData::vrViewerTOCTreeData() {
     m_itemType = vrTREEDATA_TYPE_INVALID;
-    m_checkedImgType = vrVIEWERTOC_IMAGE_CHECKED;
     m_renderer = nullptr;
 }
 
@@ -615,38 +614,61 @@ bool vrViewerTOCTree::_IsDescendant(wxTreeItemId item, wxTreeItemId ancestor) {
 }
 
 void vrViewerTOCTree::_InitBitmapList() {
-    wxImageList* images = new wxImageList(16, 16, true);
-    wxBitmap myCheckBmp(16, 16);
-    wxBitmap myUnCheckBmp(16, 16);
-    {
-        // unchecked
-        wxMemoryDC myDC;
-        myDC.SelectObject(myCheckBmp);
-        myDC.SetBackground(wxBrush(m_tree->GetBackgroundColour(), wxBRUSHSTYLE_SOLID));
-        myDC.Clear();
-        wxRendererNative::Get().DrawCheckBox(GetControl(), myDC, wxRect(0, 0, 16, 16), 0);
-
-        // checked
-        myDC.SelectObject(myUnCheckBmp);
-        myDC.SetBackground(wxBrush(m_tree->GetBackgroundColour(), wxBRUSHSTYLE_SOLID));
-        myDC.Clear();
-        wxRendererNative::Get().DrawCheckBox(GetControl(), myDC, wxRect(0, 0, 16, 16), wxCONTROL_CHECKED);
-        myDC.SelectObject(wxNullBitmap);
+    // same order as vrVIEWERTOC_IMAGES_TYPES
+    wxVector<wxBitmapBundle> myImages;
+    for (vrBitmaps::ID_TOC myId : {vrBitmaps::FOLDER, vrBitmaps::POINT, vrBitmaps::LINE, vrBitmaps::POLYGON,
+                                   vrBitmaps::RASTER, vrBitmaps::ELEVATION, vrBitmaps::COLTOP}) {
+        myImages.push_back(vrBitmaps::GetTocBundle(myId));
     }
+    m_tree->SetImages(myImages);
 
-    wxBitmap myGroupBmp = vrBitmaps::GetTocBitmap(vrBitmaps::FOLDER);
-    wxBitmap myGroupBmpOff = vrBitmaps::GetTocBitmap(vrBitmaps::FOLDER);
-
-    images->Add(myUnCheckBmp);
-    images->Add(myCheckBmp);
-    images->Add(myGroupBmp);
-    images->Add(myGroupBmpOff);
-    m_tree->AssignImageList(images);
+    // same order as vrVIEWERTOC_STATES_TYPES
+    wxVector<wxBitmapBundle> myStates;
+    myStates.push_back(vrBitmaps::GetTocBundle(vrBitmaps::CHECK_ON));
+    myStates.push_back(vrBitmaps::GetTocBundle(vrBitmaps::CHECK_OFF));
+    m_tree->SetStateImages(myStates);
 }
 
-void vrViewerTOCTree::_SetItemImageUnique(wxTreeItemId item, vrVIEWERTOC_IMAGES_TYPES image) {
-    m_tree->SetItemImage(item, image, wxTreeItemIcon_Normal);
-    m_tree->SetItemImage(item, image, wxTreeItemIcon_Selected);
+// icon for the type of the layer
+vrVIEWERTOC_IMAGES_TYPES vrViewerTOCTree::_GetLayerImage(vrRenderer* renderer) {
+    vrLayer* myLayer = renderer->GetLayer();
+    wxASSERT(myLayer);
+    switch (myLayer->GetType()) {
+        case vrDRIVER_VECTOR_C2P:
+            // the geometry type is unknown when the layer is empty (new project)
+            if (static_cast<vrLayerVectorC2P*>(myLayer)->GetActiveLayerType() == CT_DIP) {
+                return vrVIEWERTOC_IMAGE_POINT;
+            }
+            return vrVIEWERTOC_IMAGE_POLYGON;
+
+        case vrDRIVER_VECTOR_SHP:
+        case vrDRIVER_VECTOR_MEMORY:
+            switch (wkbFlatten(static_cast<vrLayerVector*>(myLayer)->GetGeometryType())) {
+                case wkbPoint:
+                case wkbMultiPoint:
+                    return vrVIEWERTOC_IMAGE_POINT;
+                case wkbLineString:
+                case wkbMultiLineString:
+                    return vrVIEWERTOC_IMAGE_LINE;
+                default:
+                    return vrVIEWERTOC_IMAGE_POLYGON;
+            }
+
+        case vrDRIVER_RASTER_C2D:
+            return vrVIEWERTOC_IMAGE_COLTOP;
+
+        default: {
+            vrLayerRasterGDAL* myRaster = dynamic_cast<vrLayerRasterGDAL*>(myLayer);
+            if (myRaster != nullptr && myRaster->IsContinuousData()) {
+                return vrVIEWERTOC_IMAGE_ELEVATION;
+            }
+            return vrVIEWERTOC_IMAGE_RASTER;
+        }
+    }
+}
+
+void vrViewerTOCTree::_SetItemState(wxTreeItemId item, bool visible) {
+    m_tree->SetItemState(item, visible ? vrVIEWERTOC_STATE_VISIBLE : vrVIEWERTOC_STATE_HIDDEN);
 }
 
 void vrViewerTOCTree::_FillTreeList(wxTreeItemId root, wxArrayTreeItemIds& array) {
@@ -670,6 +692,7 @@ void vrViewerTOCTree::_CopyTreeItems(wxTreeItemId origin, wxTreeItemId destinati
         vrViewerTOCTreeData* myDataCopy = new vrViewerTOCTreeData(*myDataOrigin);
         myDestination = m_tree->AppendItem(destination, m_tree->GetItemText(origin), m_tree->GetItemImage(origin), -1,
                                            myDataCopy);
+        m_tree->SetItemState(myDestination, m_tree->GetItemState(origin));
     }
 
     wxTreeItemIdValue cookie;
@@ -681,6 +704,7 @@ void vrViewerTOCTree::_CopyTreeItems(wxTreeItemId origin, wxTreeItemId destinati
         vrViewerTOCTreeData* myDataCopy = new vrViewerTOCTreeData(*myDataOrigin);
         wxTreeItemId myCopyItem = m_tree->AppendItem(myDestination, m_tree->GetItemText(myItem),
                                                      m_tree->GetItemImage(myItem), -1, myDataCopy);
+        m_tree->SetItemState(myCopyItem, m_tree->GetItemState(myItem));
 
         if (m_tree->ItemHasChildren(myItem)) {
             _CopyTreeItems(myItem, myCopyItem, false);
@@ -702,6 +726,7 @@ void vrViewerTOCTree::_MoveLayer(wxTreeItemId origin, wxTreeItemId destination) 
     // insert item before destination
     wxTreeItemId myNewId = m_tree->InsertItem(myDestParent, myTarget, m_tree->GetItemText(origin),
                                               m_tree->GetItemImage(origin), -1, myDataCopy);
+    m_tree->SetItemState(myNewId, m_tree->GetItemState(origin));
     // a group is moved with its content
     _CopyTreeItems(origin, myNewId, false);
     m_tree->SelectItem(myNewId);
@@ -719,11 +744,15 @@ void vrViewerTOCTree::_MoveToEnd(wxTreeItemId origin) {
 
 // insert an item after previous, or as the first child if previous isn't valid
 wxTreeItemId vrViewerTOCTree::_InsertAfter(wxTreeItemId parent, wxTreeItemId previous, const wxString& text, int image,
-                                           vrViewerTOCTreeData* data) {
+                                           bool visible, vrViewerTOCTreeData* data) {
+    wxTreeItemId myItem;
     if (previous.IsOk()) {
-        return m_tree->InsertItem(parent, previous, text, image, -1, data);
+        myItem = m_tree->InsertItem(parent, previous, text, image, -1, data);
+    } else {
+        myItem = m_tree->PrependItem(parent, text, image, -1, data);
     }
-    return m_tree->PrependItem(parent, text, image, -1, data);
+    _SetItemState(myItem, visible);
+    return myItem;
 }
 
 vrViewerTOCNode vrViewerTOCTree::_GetNode(wxTreeItemId item) {
@@ -752,20 +781,17 @@ wxTreeItemId vrViewerTOCTree::_InsertNode(wxTreeItemId parent, wxTreeItemId prev
 
     if (node.m_itemType == vrTREEDATA_TYPE_LAYER) {
         wxASSERT(node.m_renderer);
-        myData->m_checkedImgType = vrVIEWERTOC_IMAGE_CHECKED;
         myData->m_renderer = node.m_renderer;
-        int myImage = node.m_renderer->GetVisible() ? vrVIEWERTOC_IMAGE_CHECKED : vrVIEWERTOC_IMAGE_UNCHECKED;
-        wxTreeItemId myItem = _InsertAfter(
-            parent, previous, node.m_renderer->GetLayer()->GetDisplayName().GetFullName(), myImage, myData);
+        wxTreeItemId myItem = _InsertAfter(parent, previous,
+                                           node.m_renderer->GetLayer()->GetDisplayName().GetFullName(),
+                                           _GetLayerImage(node.m_renderer), node.m_renderer->GetVisible(), myData);
         if (node.m_renderer->IsInEdition()) {
             m_tree->SetItemFont(myItem, m_tree->GetFont().Underlined());
         }
         return myItem;
     }
 
-    myData->m_checkedImgType = vrVIEWERTOC_IMAGE_GROUP_ON;
-    int myImage = node.m_visible ? vrVIEWERTOC_IMAGE_GROUP_ON : vrVIEWERTOC_IMAGE_GROUP_OFF;
-    wxTreeItemId myGroup = _InsertAfter(parent, previous, node.m_name, myImage, myData);
+    wxTreeItemId myGroup = _InsertAfter(parent, previous, node.m_name, vrVIEWERTOC_IMAGE_GROUP, node.m_visible, myData);
     wxTreeItemId myPrevious;
     for (const vrViewerTOCNode& myChild : node.m_children) {
         myPrevious = _InsertNode(myGroup, myPrevious, myChild);
@@ -821,12 +847,7 @@ void vrViewerTOCTree::_SetVisible(wxTreeItemId item, bool visible) {
     vrViewerTOCTreeData* myData = (vrViewerTOCTreeData*)m_tree->GetItemData(item);
     wxASSERT(myData);
 
-    int myImgOffset = 0;
-    if (!visible) {
-        myImgOffset = 1;
-    }
-    int myImageIndex = (int)myData->m_checkedImgType + myImgOffset;
-    _SetItemImageUnique(item, (vrVIEWERTOC_IMAGES_TYPES)myImageIndex);
+    _SetItemState(item, visible);
 
     if (myData->m_itemType == vrTREEDATA_TYPE_LAYER) {
         int myItemIndex = _TreeToIndex(item, vrTREEDATA_TYPE_LAYER);
@@ -839,10 +860,7 @@ void vrViewerTOCTree::_SetVisible(wxTreeItemId item, bool visible) {
 }
 
 bool vrViewerTOCTree::_IsVisible(wxTreeItemId item) {
-    vrViewerTOCTreeData* myData = (vrViewerTOCTreeData*)m_tree->GetItemData(item);
-    wxASSERT(myData);
-
-    return m_tree->GetItemImage(item) - myData->m_checkedImgType <= 0;
+    return m_tree->GetItemState(item) == vrVIEWERTOC_STATE_VISIBLE;
 }
 
 void vrViewerTOCTree::_ReorderFromTree() {
@@ -873,7 +891,7 @@ void vrViewerTOCTree::_ReorderFromTree() {
 void vrViewerTOCTree::OnMouseDown(wxMouseEvent& event) {
     int flags = 0;
     wxTreeItemId clickedid = m_tree->HitTest(event.GetPosition(), flags);
-    if (flags & wxTREE_HITTEST_ONITEMICON) {
+    if (flags & wxTREE_HITTEST_ONITEMSTATEICON) {
         vrViewerTOCTreeData* myData = (vrViewerTOCTreeData*)m_tree->GetItemData(clickedid);
         switch (myData->m_itemType) {
             case vrTREEDATA_TYPE_LAYER: {
@@ -1227,18 +1245,14 @@ vrViewerTOCTree::~vrViewerTOCTree() {
 bool vrViewerTOCTree::Add(int index, vrRenderer* renderer) {
     vrViewerTOCTreeData* myData = new vrViewerTOCTreeData();
     myData->m_itemType = vrTREEDATA_TYPE_LAYER;
-    myData->m_checkedImgType = vrVIEWERTOC_IMAGE_CHECKED;
     myData->m_renderer = renderer;
-    int myImgStatus = vrVIEWERTOC_IMAGE_CHECKED;
-    if (!renderer->GetVisible()) {
-        myImgStatus = vrVIEWERTOC_IMAGE_UNCHECKED;
-    }
-
+    int myImage = _GetLayerImage(renderer);
+    bool myVisible = renderer->GetVisible();
     wxString myName = renderer->GetLayer()->GetDisplayName().GetFullName();
 
     // if index is -1, insert at the begining.
     if (index <= 0) {
-        m_tree->PrependItem(m_rootNode, myName, myImgStatus, -1, myData);
+        _InsertAfter(m_rootNode, wxTreeItemId(), myName, myImage, myVisible, myData);
         return true;
     }
 
@@ -1249,7 +1263,7 @@ bool vrViewerTOCTree::Add(int index, vrRenderer* renderer) {
         myNext = _IndexToLayerItem(index + 1);
     }
     if (!myNext.IsOk()) {
-        m_tree->AppendItem(m_rootNode, myName, myImgStatus, -1, myData);
+        _SetItemState(m_tree->AppendItem(m_rootNode, myName, myImage, -1, myData), myVisible);
         return true;
     }
 
@@ -1259,7 +1273,7 @@ bool vrViewerTOCTree::Add(int index, vrRenderer* renderer) {
         myNext = myParent;
         myParent = m_tree->GetItemParent(myNext);
     }
-    _InsertAfter(myParent, m_tree->GetPrevSibling(myNext), myName, myImgStatus, myData);
+    _InsertAfter(myParent, m_tree->GetPrevSibling(myNext), myName, myImage, myVisible, myData);
     return true;
 }
 
@@ -1296,9 +1310,8 @@ wxControl* vrViewerTOCTree::GetControl() {
 bool vrViewerTOCTree::AddGroup(const wxString& name) {
     vrViewerTOCTreeData* myData = new vrViewerTOCTreeData();
     myData->m_itemType = vrTREEDATA_TYPE_GROUP;
-    myData->m_checkedImgType = vrVIEWERTOC_IMAGE_GROUP_ON;
 
-    m_tree->AppendItem(m_rootNode, name, myData->m_checkedImgType, -1, myData);
+    _SetItemState(m_tree->AppendItem(m_rootNode, name, vrVIEWERTOC_IMAGE_GROUP, -1, myData), true);
     return true;
 }
 

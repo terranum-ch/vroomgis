@@ -22,7 +22,18 @@ wxString vrBitmaps::SvgToc[] = {
     R"(<svg height="20" width="20" version="1.1" id="svg4" xmlns="http://www.w3.org/2000/svg" xmlns:svg="http://www.w3.org/2000/svg"><defs id="defs8" /><path d="M4.5 17q-.625 0-1.062-.438Q3 16.125 3 15.5v-11q0-.625.438-1.062Q3.875 3 4.5 3h11q.625 0 1.062.438Q17 3.875 17 4.5v11q0 .625-.438 1.062Q16.125 17 15.5 17Zm0-1.5h11v-11h-11v11Z" id="path2" style="fill:%s" /></svg>)",
     // FOLDER
     R"(<svg height="20" width="20" version="1.1" id="svg4" xmlns="http://www.w3.org/2000/svg" xmlns:svg="http://www.w3.org/2000/svg"> <defs id="defs8" /> <path d="M3.417 16.667q-.729 0-1.24-.511-.51-.51-.51-1.239V5.083q0-.729.51-1.239.511-.511 1.24-.511H8.25L10 5.083h6.583q.729 0 1.24.511.51.51.51 1.239v8.084q0 .729-.51 1.239-.511.511-1.24.511Zm0-11.584v9.834h13.166V6.833H9.271l-1.75-1.75H3.417Zm0 0v9.834Z" id="path2" style="fill:%s" /> </svg>)",
-
+    // POINT
+    R"(<svg height="20" width="20" version="1.1" xmlns="http://www.w3.org/2000/svg"><path d="M3.3 13.5a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0ZM7.8 6a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0ZM12.8 12.5a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0Z" style="fill:%s"/></svg>)",
+    // LINE
+    R"(<svg height="20" width="20" version="1.1" xmlns="http://www.w3.org/2000/svg"><path d="M3 15L8 7L12 12L17 5" style="fill:none;stroke:%s;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round"/></svg>)",
+    // POLYGON
+    R"(<svg height="20" width="20" version="1.1" xmlns="http://www.w3.org/2000/svg"><path d="M3.5 7.5L11 3.5L16.5 8.5L14 16L5.5 15Z" style="fill:none;stroke:%s;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round"/></svg>)",
+    // RASTER
+    R"(<svg height="20" width="20" version="1.1" xmlns="http://www.w3.org/2000/svg"><path d="M3 3H17V17H3ZM4.5 4.5V9.5H9.5V4.5ZM10.5 10.5V15.5H15.5V10.5Z" style="fill:%s;fill-rule:evenodd"/></svg>)",
+    // ELEVATION
+    R"(<svg height="20" width="20" version="1.1" xmlns="http://www.w3.org/2000/svg"><path d="M1.5 16L7.5 5L11 11.5L13 8.5L18.5 16Z" style="fill:%s"/></svg>)",
+    // COLTOP (orientations colour wheel)
+    R"(<svg height="20" width="20" version="1.1" xmlns="http://www.w3.org/2000/svg"><path d="M10 10L17 10A7 7 0 0 1 13.5 16.06Z" style="fill:#e6352b"/><path d="M10 10L13.5 16.06A7 7 0 0 1 6.5 16.06Z" style="fill:#e8c51c"/><path d="M10 10L6.5 16.06A7 7 0 0 1 3 10Z" style="fill:#3fae49"/><path d="M10 10L3 10A7 7 0 0 1 6.5 3.94Z" style="fill:#28b4c8"/><path d="M10 10L6.5 3.94A7 7 0 0 1 13.5 3.94Z" style="fill:#3a5fd0"/><path d="M10 10L13.5 3.94A7 7 0 0 1 17 10Z" style="fill:#c13fc0"/><circle cx="10" cy="10" r="7" style="fill:none;stroke:%s;stroke-width:1"/></svg>)",
 };
 
 wxString vrBitmaps::SvgCursors[] = {
@@ -99,8 +110,15 @@ wxBitmap vrBitmaps::GetToolbarBitmap(vrBitmaps::ID_TOOLBAR id, const wxSize& siz
  * \return A `wxBitmap` object containing the TOC icon.
  */
 wxBitmap vrBitmaps::GetTocBitmap(vrBitmaps::ID_TOC id, const wxSize& size) {
+    return GetTocBundle(id, size).GetBitmap(size);
+}
+
+/**
+ * \brief Same as GetTocBitmap() but returns a bundle, drawn at the right resolution on high DPI displays.
+ */
+wxBitmapBundle vrBitmaps::GetTocBundle(vrBitmaps::ID_TOC id, const wxSize& size) {
     wxString my_bmp = wxString::Format(SvgToc[id], GetColor().ToStdString());
-    return wxBitmapBundle::FromSVG(my_bmp, size).GetBitmap(size);
+    return wxBitmapBundle::FromSVG(my_bmp, size);
 }
 
 wxBitmap vrBitmaps::GetCursorBitmap(vrBitmaps::ID_CURSORS id, const wxSize& size) {

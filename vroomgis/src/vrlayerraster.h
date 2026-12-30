@@ -137,6 +137,9 @@ class vrLayerRasterGDAL : public vrLayerRaster {
 
     bool HasOverviews();
 
+    // true for one band of measured values (elevations, etc), false for images: several bands, colour table or 8 bits
+    bool IsContinuousData();
+
     bool GetMetadata(wxArrayString& names, wxArrayString& values, const wxString& domain = _T(""));
 };
 

@@ -156,11 +156,21 @@ enum vrVIEWERTOC_TREEDATA_TYPES {
     vrTREEDATA_TYPE_GROUP
 };
 
+// icon of an item (group or type of layer)
 enum vrVIEWERTOC_IMAGES_TYPES {
-    vrVIEWERTOC_IMAGE_CHECKED = 0,
-    vrVIEWERTOC_IMAGE_UNCHECKED,
-    vrVIEWERTOC_IMAGE_GROUP_ON,
-    vrVIEWERTOC_IMAGE_GROUP_OFF
+    vrVIEWERTOC_IMAGE_GROUP = 0,
+    vrVIEWERTOC_IMAGE_POINT,
+    vrVIEWERTOC_IMAGE_LINE,
+    vrVIEWERTOC_IMAGE_POLYGON,
+    vrVIEWERTOC_IMAGE_RASTER,
+    vrVIEWERTOC_IMAGE_ELEVATION,
+    vrVIEWERTOC_IMAGE_COLTOP
+};
+
+// check box of an item, displayed before the icon (state image of the wxTreeCtrl)
+enum vrVIEWERTOC_STATES_TYPES {
+    vrVIEWERTOC_STATE_VISIBLE = 0,
+    vrVIEWERTOC_STATE_HIDDEN
 };
 
 class vrViewerTOCTreeData : public wxTreeItemData {
@@ -170,7 +180,6 @@ class vrViewerTOCTreeData : public wxTreeItemData {
     virtual ~vrViewerTOCTreeData();
 
     vrVIEWERTOC_TREEDATA_TYPES m_itemType;
-    vrVIEWERTOC_IMAGES_TYPES m_checkedImgType;
     // renderer of a layer item (nullptr for groups). Layers are identified by their renderer, not by their name:
     // several layers may have the same display name.
     vrRenderer* m_renderer;
@@ -206,7 +215,9 @@ class vrViewerTOCTree : public vrViewerTOC {
 
     void _InitBitmapList();
 
-    void _SetItemImageUnique(wxTreeItemId item, vrVIEWERTOC_IMAGES_TYPES image);
+    vrVIEWERTOC_IMAGES_TYPES _GetLayerImage(vrRenderer* renderer);
+
+    void _SetItemState(wxTreeItemId item, bool visible);
 
     void _FillTreeList(wxTreeItemId root, wxArrayTreeItemIds& array);
 
@@ -216,7 +227,7 @@ class vrViewerTOCTree : public vrViewerTOC {
 
     void _MoveToEnd(wxTreeItemId origin);
 
-    wxTreeItemId _InsertAfter(wxTreeItemId parent, wxTreeItemId previous, const wxString& text, int image,
+    wxTreeItemId _InsertAfter(wxTreeItemId parent, wxTreeItemId previous, const wxString& text, int image, bool visible,
                               vrViewerTOCTreeData* data);
 
     vrViewerTOCNode _GetNode(wxTreeItemId item);

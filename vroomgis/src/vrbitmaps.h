@@ -20,7 +20,13 @@ class vrBitmaps {
     enum ID_TOC {
         CHECK_ON = 0,
         CHECK_OFF,
-        FOLDER
+        FOLDER,
+        POINT,
+        LINE,
+        POLYGON,
+        RASTER,
+        ELEVATION,
+        COLTOP
     };
 
     enum ID_CURSORS {
@@ -40,6 +46,7 @@ class vrBitmaps {
 
     static wxBitmap GetLogo(const wxSize& size = wxSize(32, 32), const wxColour& colour = *wxBLACK);
     static wxBitmap GetToolbarBitmap(vrBitmaps::ID_TOOLBAR id, const wxSize& size = wxSize(32, 32));
+    static wxBitmapBundle GetTocBundle(vrBitmaps::ID_TOC id, const wxSize& size = wxSize(16, 16));
     static wxBitmap GetTocBitmap(vrBitmaps::ID_TOC id, const wxSize& size = wxSize(16, 16));
     static wxBitmap GetCursorBitmap(vrBitmaps::ID_CURSORS id, const wxSize& size = wxSize(24, 24));
 };

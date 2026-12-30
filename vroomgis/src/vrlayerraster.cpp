@@ -938,6 +938,14 @@ bool vrLayerRasterGDAL::BuildOverviews(const wxArrayInt& factors, vrOVERVIEW_TYP
     return false;
 }
 
+bool vrLayerRasterGDAL::IsContinuousData() {
+    if (m_dataset == nullptr || m_dataset->GetRasterCount() != 1) {
+        return false;
+    }
+    GDALRasterBand* myBand = m_dataset->GetRasterBand(1);
+    return myBand->GetColorTable() == nullptr && GDALGetDataTypeSizeBits(myBand->GetRasterDataType()) > 8;
+}
+
 bool vrLayerRasterGDAL::HasOverviews() {
     wxASSERT(m_dataset);
 

@@ -18,6 +18,7 @@
 #include <gtest/gtest.h>
 
 #include <memory>
+#include <tuple>
 #include <vector>
 
 // test_param.h first: it makes private members accessible
@@ -354,6 +355,56 @@ TEST_F(ViewerTOCTree, StructureIncomplete) {
     std::vector<vrRenderer*> myExpected = {m_renderers[2], m_renderers[0], m_renderers[1]};
     EXPECT_EQ(TreeRenderers(), myExpected);
     EXPECT_EQ(ManagerRenderers(), myExpected);
+}
+
+TEST_F(ViewerTOCTree, LayerImages) {
+    ASSERT_TRUE(m_toc->AddGroup("G"));
+    EXPECT_EQ(m_toc->m_tree->GetItemImage(GroupItem("G")), vrVIEWERTOC_IMAGE_GROUP);
+    EXPECT_EQ(m_toc->m_tree->GetItemImage(ItemOf(m_renderers[0])), vrVIEWERTOC_IMAGE_POINT);
+
+    std::vector<std::pair<OGRwkbGeometryType, int>> myTypes = {{wkbMultiPoint, vrVIEWERTOC_IMAGE_POINT},
+                                                               {wkbLineString25D, vrVIEWERTOC_IMAGE_LINE},
+                                                               {wkbMultiLineString, vrVIEWERTOC_IMAGE_LINE},
+                                                               {wkbPolygon, vrVIEWERTOC_IMAGE_POLYGON},
+                                                               {wkbMultiPolygon25D, vrVIEWERTOC_IMAGE_POLYGON}};
+    vrLayerVector* myLayer = static_cast<vrLayerVector*>(m_renderers[0]->GetLayer());
+    for (const auto& myType : myTypes) {
+        myLayer->m_geometryType = myType.first;
+        EXPECT_EQ(m_toc->_GetLayerImage(m_renderers[0]), myType.second) << myType.first;
+    }
+
+    // rasters: elevations (float) and image (3 bands, 8 bits)
+    std::vector<std::tuple<wxString, int, GDALDataType, int>> myRasters = {
+        {"toc_dem.tif", 1, GDT_Float32, vrVIEWERTOC_IMAGE_ELEVATION},
+        {"toc_grey.tif", 1, GDT_Byte, vrVIEWERTOC_IMAGE_RASTER},
+        {"toc_rgb.tif", 3, GDT_Byte, vrVIEWERTOC_IMAGE_RASTER}};
+    for (const auto& myRaster : myRasters) {
+        wxFileName myFile(GetTestOutputDir(), std::get<0>(myRaster));
+        GDALDriver* myDriver = GetGDALDriverManager()->GetDriverByName("GTiff");
+        GDALDataset* myData = myDriver->Create(myFile.GetFullPath().mb_str(wxConvUTF8), 4, 4, std::get<1>(myRaster),
+                                               std::get<2>(myRaster), nullptr);
+        ASSERT_TRUE(myData != nullptr);
+        GDALClose(myData);
+        ASSERT_TRUE(m_layerManager->Open(myFile));
+        ASSERT_TRUE(m_viewerManager->Add(-1, m_layerManager->GetLayer(myFile)));
+        EXPECT_EQ(m_toc->m_tree->GetItemImage(ItemOf(m_viewerManager->GetRenderer(0))), std::get<3>(myRaster))
+            << std::get<0>(myRaster);
+    }
+}
+
+TEST_F(ViewerTOCTree, StateAndImageKeptWhenMoved) {
+    ASSERT_TRUE(m_toc->AddGroup("G"));
+    m_toc->_SetVisible(ItemOf(m_renderers[0]), false);
+    m_toc->_SetVisible(GroupItem("G"), false);
+    Drag(ItemOf(m_renderers[0]), GroupItem("G"));  // copied into the group
+    Drag(ItemOf(m_renderers[1]), GroupItem("G"));  // visible layer in a hidden group
+    Drag(GroupItem("G"), ItemOf(m_renderers[2]));  // group moved with its content
+    EXPECT_FALSE(m_toc->_IsVisible(GroupItem("G")));
+    EXPECT_FALSE(m_toc->_IsVisible(ItemOf(m_renderers[0])));
+    EXPECT_TRUE(m_toc->_IsVisible(ItemOf(m_renderers[1])));
+    EXPECT_TRUE(m_toc->_IsVisible(ItemOf(m_renderers[2])));
+    EXPECT_EQ(m_toc->m_tree->GetItemImage(GroupItem("G")), vrVIEWERTOC_IMAGE_GROUP);
+    EXPECT_EQ(m_toc->m_tree->GetItemImage(ItemOf(m_renderers[0])), vrVIEWERTOC_IMAGE_POINT);
 }
 
 TEST_F(ViewerTOCTree, GroupMenu) {
