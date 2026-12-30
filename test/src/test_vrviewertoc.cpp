@@ -221,6 +221,19 @@ TEST_F(ViewerTOCTree, AddLayerWithGroups) {
     }
 }
 
+TEST_F(ViewerTOCTree, AddLayerAtEndWithoutLog) {
+    // the next layer doesn't exist: it must not be searched (GetRenderer() logs an error when out of bounds)
+    wxLogBuffer* myLog = new wxLogBuffer();
+    wxLog* myOldLog = wxLog::SetActiveTarget(myLog);
+    bool myAdded = m_viewerManager->Add(m_viewerManager->GetCount(), m_renderers[0]->GetLayer());
+    wxString myMessages = myLog->GetBuffer();
+    wxLog::SetActiveTarget(myOldLog);
+    delete myLog;
+    EXPECT_TRUE(myAdded);
+    EXPECT_EQ(myMessages, wxString());
+    EXPECT_EQ(TreeRenderers(), ManagerRenderers());
+}
+
 TEST_F(ViewerTOCTree, AddLayerBeforeGroup) {
     // tree: 2, G(0, 1). A layer added before the first layer of the group isn't added into the group
     ASSERT_TRUE(m_toc->AddGroup("G"));

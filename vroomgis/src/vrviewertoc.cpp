@@ -1244,7 +1244,10 @@ bool vrViewerTOCTree::Add(int index, vrRenderer* renderer) {
 
     // index is a position in the viewer layer manager, not in the tree (which also contains groups). The renderer is
     // already in the manager: insert the item before the one of the next layer.
-    wxTreeItemId myNext = _IndexToLayerItem(index + 1);
+    wxTreeItemId myNext;
+    if (index + 1 < GetViewerLayerManager()->GetCount()) {
+        myNext = _IndexToLayerItem(index + 1);
+    }
     if (!myNext.IsOk()) {
         m_tree->AppendItem(m_rootNode, myName, myImgStatus, -1, myData);
         return true;
