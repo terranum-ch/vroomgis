@@ -72,7 +72,7 @@ bool vrHillshadeDlg::TransferDataFromWindow() {
     m_output = output;
     m_options.azimuth = m_ctrl_azimuth->GetValue();
     m_options.altitude = m_ctrl_altitude->GetValue();
-    m_options.vertical_exaggeration = m_ctrl_vertical_exageration->GetValue();
+    m_options.vertical_exaggeration = m_ctrl_vertical_exaggeration->GetValue();
     m_options.algorithm = m_ctrl_choice_algorithm->GetSelection() == 1
                               ? vrDEMOperations::GradientAlgorithm::ZevenbergenThorne
                               : vrDEMOperations::GradientAlgorithm::Horn;
@@ -131,17 +131,17 @@ void vrHillshadeDlg::_create_controls() {
     fgSizer1->Add(m_ctrl_altitude, 0, wxALL | wxALIGN_CENTER_VERTICAL | wxEXPAND, 5);
 
     wxStaticText* m_staticText4;
-    m_staticText4 = new wxStaticText(sbSizer4->GetStaticBox(), wxID_ANY, _("Vertical exageration:"), wxDefaultPosition,
+    m_staticText4 = new wxStaticText(sbSizer4->GetStaticBox(), wxID_ANY, _("Vertical exaggeration:"), wxDefaultPosition,
                                      wxDefaultSize, 0);
     m_staticText4->Wrap(-1);
     fgSizer1->Add(m_staticText4, 0, wxALL | wxALIGN_CENTER_VERTICAL, 5);
 
-    m_ctrl_vertical_exageration = new wxSpinCtrl(sbSizer4->GetStaticBox(), wxID_ANY, wxEmptyString, wxDefaultPosition,
-                                                 wxDefaultSize, wxSP_ARROW_KEYS, 1, 10, 1);
-    fgSizer1->Add(m_ctrl_vertical_exageration, 0, wxALL | wxEXPAND | wxALIGN_CENTER_VERTICAL, 5);
+    m_ctrl_vertical_exaggeration = new wxSpinCtrl(sbSizer4->GetStaticBox(), wxID_ANY, wxEmptyString, wxDefaultPosition,
+                                                  wxDefaultSize, wxSP_ARROW_KEYS, 1, 10, 1);
+    fgSizer1->Add(m_ctrl_vertical_exaggeration, 0, wxALL | wxEXPAND | wxALIGN_CENTER_VERTICAL, 5);
 
     wxStaticText* m_staticText5;
-    m_staticText5 = new wxStaticText(sbSizer4->GetStaticBox(), wxID_ANY, _("Gradiant algorithm:"), wxDefaultPosition,
+    m_staticText5 = new wxStaticText(sbSizer4->GetStaticBox(), wxID_ANY, _("Gradient algorithm:"), wxDefaultPosition,
                                      wxDefaultSize, 0);
     m_staticText5->Wrap(-1);
     fgSizer1->Add(m_staticText5, 0, wxALL | wxALIGN_CENTER_VERTICAL, 5);

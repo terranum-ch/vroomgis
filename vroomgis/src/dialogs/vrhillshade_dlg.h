@@ -28,7 +28,7 @@ class vrHillshadeDlg : public wxDialog {
     wxFilePickerCtrl* m_ctrl_input_dem;
     wxSpinCtrl* m_ctrl_azimuth;
     wxSpinCtrl* m_ctrl_altitude;
-    wxSpinCtrl* m_ctrl_vertical_exageration;
+    wxSpinCtrl* m_ctrl_vertical_exaggeration;
     wxChoice* m_ctrl_choice_algorithm;
     wxCheckBox* m_ctrl_combined_shading;
     wxCheckBox* m_ctrl_igor_shading;
