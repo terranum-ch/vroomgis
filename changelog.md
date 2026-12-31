@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tree TOC: `GetStructure()`, `SetStructure()` and `ClearGroups()`, to save and restore the groups.
 - Tree TOC: dropping a layer or a group on the empty area moves it out of its group, at the end.
 - Tree TOC: icon for the type of layer (points, lines, polygons, image, elevation, C2D). Applications can add their own with `AddLayerImage()` and `GetLayerImage()`.
+- Raster tools, backported from ColtopGIS: merging DEMs and creating hillshades (`vrDEMOperations`), reprojecting rasters (`vrReprojection`), with their dialogs (`vrDEMMergeDlg`, `vrHillshadeDlg` and `vrReprojectDlg` in `dialogs/`) (#12).
+- `vrTempOutput`: writes a raster into a temporary file, an existing output is only replaced once the new one is complete.
 
 ### Changed
 - Tree TOC: the visibility is a check box displayed before the icon, for the layers and the groups. Clicking on the icon no longer changes the visibility.

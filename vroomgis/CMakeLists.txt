@@ -2,9 +2,13 @@
 # VROOMGIS NEEDS wxWidgets, GEOS, GDAL
 
 set(VROOMGIS_SRC_FILES
+        "src/dialogs/vrdemmerge_dlg.cpp"
+        "src/dialogs/vrhillshade_dlg.cpp"
+        "src/dialogs/vrreproject_dlg.cpp"
         "src/tmpercent.cpp"
         "src/vrbitmaps.cpp"
         "src/vrcoordinate.cpp"
+        "src/vrdemoperations.cpp"
         "src/vrdisplaytool.cpp"
         "src/vrdriver.cpp"
         "src/vrlabel.cpp"
@@ -23,9 +27,11 @@ set(VROOMGIS_SRC_FILES
         "src/vrrendercoltop.cpp"
         "src/vrrenderer.cpp"
         "src/vrrendervectorc2p.cpp"
+        "src/vrreprojection.cpp"
         "src/vrrubberband.cpp"
         "src/vrserialize.cpp"
         "src/vrshapeeditor.cpp"
+        "src/vrtempoutput.cpp"
         "src/vrviewerdisplay.cpp"
         "src/vrviewerlayermanager.cpp"
         "src/vrvieweroverlay.cpp"

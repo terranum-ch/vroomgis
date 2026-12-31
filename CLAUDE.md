@@ -54,6 +54,8 @@ All classes use the `vr` prefix. The data/display pipeline:
 
 Editing: `vrShapeEditor` (Point, Line, and Polygon, which derives from Line) builds OGR geometries from tool clicks. vroomDrawer is the main consumer. Other helpers: `vrOperationVectorProfiler` (profiles along lines), `vrSerialize`, `vrPerformance` (perf log via `StartPerfMonitor`), `vrProgress`/`tmPercent`.
 
+Raster tools: `vrDEMOperations` (merge DEMs, hillshade) and `vrReprojection` write GeoTIFFs with the GDAL utilities through `vrTempOutput`, and return errors with `GetLastError()` instead of logging them. Their dialogs are in `src/dialogs/` (include them as `"dialogs/vrdemmerge_dlg.h"`). The dialogs only collect and check the parameters: the host app runs the operation, shows the progress and adds the layer.
+
 The sample apps show the expected wiring: create one `vrLayerManager`, then one `vrViewerLayerManager` per display/TOC pair, `Open` files on the manager, then `Add` the layers to a viewer with a render.
 
 ## Tests
