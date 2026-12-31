@@ -323,6 +323,29 @@ bool vrLayerVectorC2P::DeleteFeature(long fid) {
     return m_layer->DeleteFeature(fid) == OGRERR_NONE;
 }
 
+bool vrLayerVectorC2P::GetDataExtent(OGREnvelope& extent) {
+    wxASSERT(m_layer);
+    if (wkbFlatten(m_layer->GetGeomType()) != wkbPoint) {
+        return vrLayerVectorOGR::GetDataExtent(extent);
+    }
+
+    // dips without position are stored at (NoData, NoData): they must not be part of the extent
+    extent = OGREnvelope();
+    ClearSpatialFilter();
+    m_layer->ResetReading();
+    OGRFeature* myFeat = nullptr;
+    while ((myFeat = m_layer->GetNextFeature()) != nullptr) {
+        OGRPoint* myPt = dynamic_cast<OGRPoint*>(myFeat->GetGeometryRef());
+        if (myPt != nullptr && !myPt->IsEmpty() &&
+            !(wxIsSameDouble(myPt->getX(), GetNoDataValue()) && wxIsSameDouble(myPt->getY(), GetNoDataValue()))) {
+            extent.Merge(myPt->getX(), myPt->getY());
+        }
+        OGRFeature::DestroyFeature(myFeat);
+    }
+    m_layer->ResetReading();
+    return extent.IsInit();
+}
+
 bool vrLayerVectorC2P::GetExtent(vrRealRect& rect) {
     if (m_layer == nullptr) {
         wxLogError("Layer isn't inited");
@@ -340,20 +363,7 @@ bool vrLayerVectorC2P::GetExtent(vrRealRect& rect) {
 
     OGREnvelope myExtent;
     if (wkbFlatten(m_layer->GetGeomType()) == wkbPoint) {
-        // dips without position are stored at (NoData, NoData): they must not be part of the extent
-        m_layer->ResetReading();
-        OGRFeature* myFeat = nullptr;
-        while ((myFeat = m_layer->GetNextFeature()) != nullptr) {
-            OGRPoint* myPt = dynamic_cast<OGRPoint*>(myFeat->GetGeometryRef());
-            if (myPt != nullptr && !myPt->IsEmpty() &&
-                !(wxIsSameDouble(myPt->getX(), GetNoDataValue()) && wxIsSameDouble(myPt->getY(), GetNoDataValue()))) {
-                myExtent.Merge(myPt->getX(), myPt->getY());
-            }
-            OGRFeature::DestroyFeature(myFeat);
-        }
-        m_layer->ResetReading();
-
-        if (!myExtent.IsInit()) {
+        if (!GetDataExtent(myExtent)) {
             // only NoData points: same default extent as an empty layer
             myExtent.Merge(0.0, 0.0);
             myExtent.Merge(1000.0, 1000.0);

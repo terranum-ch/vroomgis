@@ -60,27 +60,6 @@ bool vrReprojection::ParseEPSG(const wxString& text, OGRSpatialReference& srs) {
     return true;
 }
 
-wxString vrReprojection::GetSRSName(const OGRSpatialReference& srs) {
-    if (srs.IsEmpty()) {
-        return _("none");
-    }
-    const char* name = srs.GetName();
-    return name != nullptr ? wxString::FromUTF8(name) : _("unknown");
-}
-
-wxString vrReprojection::GetSRSUnit(const OGRSpatialReference& srs) {
-    if (srs.IsEmpty()) {
-        return wxEmptyString;
-    }
-    const char* unit = nullptr;
-    if (srs.IsGeographic()) {
-        srs.GetAngularUnits(&unit);
-    } else {
-        srs.GetLinearUnits(&unit);
-    }
-    return unit != nullptr ? wxString::FromUTF8(unit) : _("unknown");
-}
-
 bool vrReprojection::_set_error(const wxString& message) {
     m_last_error = message;
     return false;
@@ -104,35 +83,14 @@ GDALDatasetUniquePtr vrReprojection::_open(const wxFileName& file, RasterInfo& i
         _set_error(_("Coltop files can't be reprojected: reproject the DEM and build the Coltop raster again."));
         return nullptr;
     }
-    info.width = dataset->GetRasterXSize();
-    info.height = dataset->GetRasterYSize();
-    info.bands = dataset->GetRasterCount();
+    info.Read(dataset.get());
     if (info.bands == 0) {
         _set_error(_("The file doesn't contain any raster band."));
         return nullptr;
     }
-
-    GDALRasterBand* band = dataset->GetRasterBand(1);
-    info.type = band->GetRasterDataType();
-    info.has_color_table = band->GetColorTable() != nullptr;
-    int has_nodata = FALSE;
-    info.nodata = band->GetNoDataValue(&has_nodata);
-    info.has_nodata = has_nodata != FALSE;
-    info.has_alpha = dataset->GetRasterBand(info.bands)->GetColorInterpretation() == GCI_AlphaBand;
-
-    const OGRSpatialReference* srs = dataset->GetSpatialRef();
-    GDALGeoTransform gt;
-    if (dataset->GetGeoTransform(gt) == CE_None) {
-        info.pixel_width = std::hypot(gt[1], gt[4]);
-        info.pixel_height = std::hypot(gt[2], gt[5]);
-    } else if (dataset->GetGCPCount() > 0) {
-        srs = dataset->GetGCPSpatialRef();
-    } else {
+    if (!info.georeferenced) {
         _set_error(_("The file isn't georeferenced."));
         return nullptr;
-    }
-    if (srs != nullptr) {
-        info.srs = *srs;
     }
     return dataset;
 }

@@ -91,6 +91,13 @@ OGRFeature* vrLayerVector::GetFeature(long fid) {
     return myFeature;
 }
 
+bool vrLayerVector::GetDataExtent(OGREnvelope& extent) {
+    wxASSERT(m_layer);
+    extent = OGREnvelope();
+    ClearSpatialFilter();
+    return m_layer->GetFeatureCount() > 0 && m_layer->GetExtent(&extent, true) == OGRERR_NONE && extent.IsInit();
+}
+
 long vrLayerVector::GetFeatureCount(bool onlyvisible) {
     wxASSERT(m_layer);
     if (!onlyvisible) {

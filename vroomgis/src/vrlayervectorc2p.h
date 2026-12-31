@@ -72,6 +72,8 @@ class vrLayerVectorC2P : public vrLayerVectorOGR {
 
     virtual bool GetExtent(vrRealRect& rect);
 
+    virtual bool GetDataExtent(OGREnvelope& extent);
+
     CT_LAYER_TYPE GetActiveLayerType();
 
     double GetNoDataValue();

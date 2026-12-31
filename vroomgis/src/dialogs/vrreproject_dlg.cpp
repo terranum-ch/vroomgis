@@ -80,7 +80,7 @@ void vrReprojectDlg::_load_input() {
                                     m_input_info.bands, wxString::FromUTF8(GDALGetDataTypeName(m_input_info.type)));
             if (m_input_info.pixel_width > 0) {
                 text += wxString::Format(_(", pixel size: %.4g x %.4g %s"), m_input_info.pixel_width,
-                                         m_input_info.pixel_height, vrReprojection::GetSRSUnit(m_input_info.srs));
+                                         m_input_info.pixel_height, vrLayerInfo::GetSRSUnit(m_input_info.srs));
             }
         } else {
             text = m_reprojection.GetLastError();
@@ -174,7 +174,7 @@ void vrReprojectDlg::_update_srs_names() {
     _get_src_srs(srs);
     wxString name;
     if (!srs.IsEmpty()) {
-        name = vrReprojection::GetSRSName(srs);
+        name = vrLayerInfo::GetSRSName(srs);
     } else if (m_input_valid) {
         name = _("Not defined in the file, select it");
     }
@@ -182,7 +182,7 @@ void vrReprojectDlg::_update_srs_names() {
     m_txt_src_srs_name->SetToolTip(name);
 
     _get_dst_srs(srs);
-    name = vrReprojection::GetSRSName(srs);
+    name = vrLayerInfo::GetSRSName(srs);
     m_txt_dst_srs_name->SetLabelText(name);
     m_txt_dst_srs_name->SetToolTip(name);
     Layout();
@@ -193,7 +193,7 @@ void vrReprojectDlg::_update_resolution() {
     m_ctrl_resolution->Enable(!automatic);
 
     const vrReprojection::Options options = _get_options();
-    const wxString unit = vrReprojection::GetSRSUnit(options.dst_srs);
+    const wxString unit = vrLayerInfo::GetSRSUnit(options.dst_srs);
     const bool unit_changed = unit != m_unit;
     m_unit = unit;
     m_txt_res_unit->SetLabelText(unit);

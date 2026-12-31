@@ -21,9 +21,11 @@
 
 #include <algorithm>
 
+#include "dialogs/vrlayerinfo_dlg.h"
 #include "vrbitmaps.h"
 #include "vrevent.h"
 #include "vrlayer.h"
+#include "vrlayerinfo.h"
 #include "vrlayerraster.h"
 #include "vrlayervector.h"
 #include "vrlayervectorc2p.h"
@@ -108,6 +110,25 @@ wxMenu* vrViewerTOC::CreateContextualMenu(vrRenderer* renderer, bool usegroup) {
     }
 
     return myPopMenu;
+}
+
+void vrViewerTOC::AppendPropertiesMenu(wxMenu* menu) {
+    menu->AppendSeparator();
+    menu->Append(vrID_POPUP_PROPERTIES, _("Properties..."));
+}
+
+void vrViewerTOC::ShowProperties(int itemindex) {
+    if (itemindex == wxNOT_FOUND) {
+        wxLogError(_("Error getting selected layer!"));
+        return;
+    }
+    wxASSERT(GetViewerLayerManager());
+    vrRenderer* myRenderer = GetViewerLayerManager()->GetRenderer(itemindex);
+    if (myRenderer == nullptr) {
+        return;
+    }
+    vrLayerInfoDlg myDlg(wxGetTopLevelParent(GetControl()), *vrLayerInfo::Create(myRenderer->GetLayer()));
+    myDlg.ShowModal();
 }
 
 void vrViewerTOC::SymbologyModified() {
@@ -302,6 +323,7 @@ void vrViewerTOCList::OnMouseRightDown(wxMouseEvent& event) {
 
     wxMenu* myMenu = CreateContextualMenu(myRenderer, false);
     wxASSERT(myMenu);
+    AppendPropertiesMenu(myMenu);
     GetControl()->PopupMenu(myMenu);
 
     wxDELETE(myMenu);
@@ -357,6 +379,10 @@ void vrViewerTOCList::OnMouseWheel(wxMouseEvent& event) {
     wxASSERT(GetViewerLayerManager());
     wxLogDebug("Moving item : %d to %d", myItemSelected, myNewPosition);
     GetViewerLayerManager()->Move(myItemSelected, myNewPosition);
+}
+
+void vrViewerTOCList::OnProperties(wxCommandEvent& event) {
+    ShowProperties(GetSelection());
 }
 
 void vrViewerTOCList::OnSetColorPen(wxCommandEvent& event) {
@@ -428,6 +454,7 @@ vrViewerTOCList::vrViewerTOCList(wxWindow* parent, wxWindowID id, const wxPoint&
     m_checkList->Bind(wxEVT_MOUSEWHEEL, &vrViewerTOCList::OnMouseWheel, this);
 
     m_checkList->Bind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCList::OnSetColorPen, this, vrID_POPUP_PEN_COLOR);
+    m_checkList->Bind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCList::OnProperties, this, vrID_POPUP_PROPERTIES);
     m_checkList->Bind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCList::OnSetColorBrush, this, vrID_POPUP_BRUSH_COLOR);
     m_checkList->Bind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCList::OnSetTransparency, this, vrID_POPUP_TRANSPARENCY);
     m_checkList->Bind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCList::OnSetWidth, this, vrID_POPUP_DRAWING_WIDTH);
@@ -445,6 +472,7 @@ vrViewerTOCList::~vrViewerTOCList() {
     m_checkList->Unbind(wxEVT_MOUSEWHEEL, &vrViewerTOCList::OnMouseWheel, this);
 
     m_checkList->Unbind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCList::OnSetColorPen, this, vrID_POPUP_PEN_COLOR);
+    m_checkList->Unbind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCList::OnProperties, this, vrID_POPUP_PROPERTIES);
     m_checkList->Unbind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCList::OnSetColorBrush, this, vrID_POPUP_BRUSH_COLOR);
     m_checkList->Unbind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCList::OnSetTransparency, this,
                         vrID_POPUP_TRANSPARENCY);
@@ -966,6 +994,8 @@ void vrViewerTOCTree::OnItemRightDown(wxTreeEvent& event) {
         vrRenderer* myRenderer = GetViewerLayerManager()->GetRenderer(myItemIndex);
         wxASSERT(myRenderer);
         myMenu = CreateContextualMenu(myRenderer, m_useGroupMenu);
+        wxASSERT(myMenu);
+        AppendPropertiesMenu(myMenu);
     } else {
         myMenu = CreateGroupContextualMenu(true);
     }
@@ -1003,6 +1033,10 @@ wxMenu* vrViewerTOCTree::CreateGroupContextualMenu(bool ongroup) {
     }
     myMenu->Append(vrID_POPUP_TRANSPARENCY, _("Set Transparency..."));
     return myMenu;
+}
+
+void vrViewerTOCTree::OnProperties(wxCommandEvent& event) {
+    ShowProperties(_TreeToIndex(m_tree->GetSelection(), vrTREEDATA_TYPE_LAYER));
 }
 
 void vrViewerTOCTree::OnSetColorPen(wxCommandEvent& event) {
@@ -1241,6 +1275,7 @@ vrViewerTOCTree::vrViewerTOCTree(wxWindow* parent, wxWindowID id, const wxPoint&
     m_tree->Bind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCTree::OnRemoveGroup, this, vrID_POPUP_GROUP_REMOVE);
     m_tree->Bind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCTree::OnSetTransparency, this, vrID_POPUP_TRANSPARENCY);
     m_tree->Bind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCTree::OnSetColorPen, this, vrID_POPUP_PEN_COLOR);
+    m_tree->Bind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCTree::OnProperties, this, vrID_POPUP_PROPERTIES);
     m_tree->Bind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCTree::OnSetWidth, this, vrID_POPUP_DRAWING_WIDTH);
     m_tree->Bind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCTree::OnSetColorBrush, this, vrID_POPUP_BRUSH_COLOR);
     m_tree->Bind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCTree::OnSetBrushStyle, this, vrID_POPUP_BRUSH_SOLID,
@@ -1265,6 +1300,7 @@ vrViewerTOCTree::~vrViewerTOCTree() {
     m_tree->Unbind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCTree::OnRemoveGroup, this, vrID_POPUP_GROUP_REMOVE);
     m_tree->Unbind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCTree::OnSetTransparency, this, vrID_POPUP_TRANSPARENCY);
     m_tree->Unbind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCTree::OnSetColorPen, this, vrID_POPUP_PEN_COLOR);
+    m_tree->Unbind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCTree::OnProperties, this, vrID_POPUP_PROPERTIES);
     m_tree->Unbind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCTree::OnSetWidth, this, vrID_POPUP_DRAWING_WIDTH);
     m_tree->Unbind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCTree::OnSetColorBrush, this, vrID_POPUP_BRUSH_COLOR);
     m_tree->Unbind(wxEVT_COMMAND_MENU_SELECTED, &vrViewerTOCTree::OnSetBrushStyle, this, vrID_POPUP_BRUSH_SOLID,

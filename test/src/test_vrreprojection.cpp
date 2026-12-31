@@ -137,10 +137,10 @@ class vrReprojectionTest : public ::testing::Test {
 TEST_F(vrReprojectionTest, ParseEPSG) {
     OGRSpatialReference srs;
     EXPECT_TRUE(vrReprojection::ParseEPSG(" epsg:2056 ", srs));
-    EXPECT_EQ(vrReprojection::GetSRSName(srs), "CH1903+ / LV95");
-    EXPECT_EQ(vrReprojection::GetSRSUnit(srs), "metre");
+    EXPECT_EQ(vrLayerInfo::GetSRSName(srs), "CH1903+ / LV95");
+    EXPECT_EQ(vrLayerInfo::GetSRSUnit(srs), "metre");
     EXPECT_TRUE(vrReprojection::ParseEPSG("4326", srs));
-    EXPECT_EQ(vrReprojection::GetSRSUnit(srs), "degree");
+    EXPECT_EQ(vrLayerInfo::GetSRSUnit(srs), "degree");
     // unknown code, vertical and geocentric systems
     for (const char* text : {"", "abc", "-1", "999998", "5728", "4978"}) {
         EXPECT_FALSE(vrReprojection::ParseEPSG(text, srs)) << text;

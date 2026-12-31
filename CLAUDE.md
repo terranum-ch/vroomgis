@@ -56,6 +56,8 @@ Editing: `vrShapeEditor` (Point, Line, and Polygon, which derives from Line) bui
 
 Raster tools: `vrDEMOperations` (merge DEMs, hillshade) and `vrReprojection` write GeoTIFFs with the GDAL utilities through `vrTempOutput`, and return errors with `GetLastError()` instead of logging them. Their dialogs are in `src/dialogs/` (include them as `"dialogs/vrdemmerge_dlg.h"`). The dialogs only collect and check the parameters: the host app runs the operation, shows the progress and adds the layer.
 
+Layer description: `vrLayerInfo::Create(layer)` returns a `vrLayerInfoRaster` or a `vrLayerInfoVector`; `GetItems()` gives the names and values displayed by `vrLayerInfoDlg` ("Properties..." in the TOC). `vrReprojection::RasterInfo` is an alias of `vrLayerInfoRaster`. The TOCs append "Properties..." themselves, after the menu returned by `CreateContextualMenu()`: applications deriving it have nothing to add.
+
 The sample apps show the expected wiring: create one `vrLayerManager`, then one `vrViewerLayerManager` per display/TOC pair, `Open` files on the manager, then `Add` the layers to a viewer with a render.
 
 ## Tests

@@ -46,6 +46,7 @@ const int vrID_POPUP_BRUSH_BDIAGONAL = wxID_HIGHEST + 8 + vrID_VIEWERTOC_BASE;
 const int vrID_POPUP_GROUP_ADD = wxID_HIGHEST + 9 + vrID_VIEWERTOC_BASE;
 const int vrID_POPUP_GROUP_RENAME = wxID_HIGHEST + 10 + vrID_VIEWERTOC_BASE;
 const int vrID_POPUP_GROUP_REMOVE = wxID_HIGHEST + 11 + vrID_VIEWERTOC_BASE;
+const int vrID_POPUP_PROPERTIES = wxID_HIGHEST + 12 + vrID_VIEWERTOC_BASE;
 
 class vrViewerTOC {
   private:
@@ -70,6 +71,11 @@ class vrViewerTOC {
     bool SetBrushStyle(int itemindex, int menuid);
 
     bool SetColorBrush(int itemindex);
+
+    // Add "Properties..." at the end of the menu returned by CreateContextualMenu(), after the items of the application
+    void AppendPropertiesMenu(wxMenu* menu);
+
+    void ShowProperties(int itemindex);
 
   public:
     vrViewerTOC();
@@ -128,6 +134,8 @@ class vrViewerTOCList : public vrViewerTOC {
     void OnSetWidth(wxCommandEvent& event);
 
     void OnSetBrushStyle(wxCommandEvent& event);
+
+    void OnProperties(wxCommandEvent& event);
 
     void OnVisibleStatusChanged(wxCommandEvent& event);
 
@@ -256,6 +264,8 @@ class vrViewerTOCTree : public vrViewerTOC {
     void OnSetColorBrush(wxCommandEvent& event);
 
     void OnSetBrushStyle(wxCommandEvent& event);
+
+    void OnProperties(wxCommandEvent& event);
 
     void OnSetTransparency(wxCommandEvent& event);
 

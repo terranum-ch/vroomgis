@@ -66,6 +66,10 @@ class vrLayerVector : public vrLayer {
         return false;
     }
 
+    // Extent of the features, without the default extent GetExtent() gives to empty layers: returns false if no feature
+    // has a position. Removes the spatial filter.
+    virtual bool GetDataExtent(OGREnvelope& extent);
+
     OGRFeature* GetFeature(long fid);
 
     long GetFeatureCount(bool onlyvisible = true);

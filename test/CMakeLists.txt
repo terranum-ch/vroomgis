@@ -21,6 +21,7 @@ set(src_tests
         "src/test_vrdisplaytool.cpp"
         "src/test_vrdriver.cpp"
         "src/test_vrlabel.cpp"
+        "src/test_vrlayerinfo.cpp"
         "src/test_vrlayermanager.cpp"
         "src/test_vrlayerrasterC2D.cpp"
         "src/test_vrlayerrasterGDAL.cpp"

@@ -4,6 +4,7 @@
 set(VROOMGIS_SRC_FILES
         "src/dialogs/vrdemmerge_dlg.cpp"
         "src/dialogs/vrhillshade_dlg.cpp"
+        "src/dialogs/vrlayerinfo_dlg.cpp"
         "src/dialogs/vrreproject_dlg.cpp"
         "src/tmpercent.cpp"
         "src/vrbitmaps.cpp"
@@ -14,6 +15,7 @@ set(VROOMGIS_SRC_FILES
         "src/vrlabel.cpp"
         "src/vrlabelc2p.cpp"
         "src/vrlayer.cpp"
+        "src/vrlayerinfo.cpp"
         "src/vrlayermanager.cpp"
         "src/vrlayerraster.cpp"
         "src/vrlayerrasterc2d.cpp"
