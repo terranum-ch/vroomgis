@@ -20,11 +20,25 @@
 #include "vrcoordinate.h"
 #include "vrevent.h"
 #include "vrlayer.h"
+#include "vrlayerinfo.h"
 #include "vrlayermanager.h"
 #include "vrlayervector.h"
 #include "vrperformance.h"
 #include "vrviewerdisplay.h"
 #include "vrviewertoc.h"
+
+namespace {
+
+// Only the horizontal part is compared: heights don't change the position on the map.
+bool IsSameHorizontalSRS(OGRSpatialReference srs1, OGRSpatialReference srs2) {
+    srs1.StripVertical();
+    srs2.StripVertical();
+    const char* const options[] = {"IGNORE_DATA_AXIS_TO_SRS_AXIS_MAPPING=YES",
+                                   "CRITERION=EQUIVALENT_EXCEPT_AXIS_ORDER_GEOGCRS", nullptr};
+    return srs1.IsSame(&srs2, options) != FALSE;
+}
+
+}  // namespace
 
 wxDEFINE_EVENT(vrEVT_VLM_RELOAD, wxCommandEvent);
 wxDEFINE_EVENT(vrEVT_TOOL_ZOOM, wxCommandEvent);
@@ -127,8 +141,40 @@ void vrViewerLayerManager::InitializeExtent(const vrRealRect& extent) {
     }
 }
 
+void vrViewerLayerManager::_CheckSpatialRef(vrLayer* layer) {
+    const OGRSpatialReference mySRS = layer->GetSpatialRef();
+    if (mySRS.IsEmpty()) {
+        return;
+    }
+
+    vrLayer* myOtherLayer = nullptr;
+    OGRSpatialReference myOtherSRS;
+    for (unsigned int i = 0; i < m_renderers.GetCount(); i++) {
+        const OGRSpatialReference myLayerSRS = m_renderers.Item(i)->GetLayer()->GetSpatialRef();
+        if (myLayerSRS.IsEmpty()) {
+            continue;
+        }
+        // if the other layers don't match each other, the warning was already displayed when they were added
+        if (IsSameHorizontalSRS(mySRS, myLayerSRS)) {
+            return;
+        }
+        if (myOtherLayer == nullptr) {
+            myOtherLayer = m_renderers.Item(i)->GetLayer();
+            myOtherSRS = myLayerSRS;
+        }
+    }
+
+    if (myOtherLayer != nullptr) {
+        wxLogWarning(_("The coordinate system of '%s' (%s) is different from the one of '%s' (%s). Layers aren't "
+                       "reprojected: they won't be displayed at the same place."),
+                     layer->GetDisplayName().GetFullName(), vrLayerInfo::GetSRSName(mySRS),
+                     myOtherLayer->GetDisplayName().GetFullName(), vrLayerInfo::GetSRSName(myOtherSRS));
+    }
+}
+
 bool vrViewerLayerManager::Add(long pos, vrLayer* layer, vrRender* render, vrLabel* label, bool visible) {
     wxASSERT(layer);
+    _CheckSpatialRef(layer);
     vrRenderer* myRenderer = new vrRenderer(layer, render, label);
     myRenderer->SetVisible(visible);
 

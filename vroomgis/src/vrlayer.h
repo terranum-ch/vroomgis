@@ -77,6 +77,11 @@ class vrLayer {
         return false;
     }
 
+    // Coordinate system of the layer, empty if it is unknown
+    virtual OGRSpatialReference GetSpatialRef() {
+        return OGRSpatialReference();
+    }
+
     virtual bool IsOK() {
         return false;
     }

@@ -70,6 +70,8 @@ class vrLayerVector : public vrLayer {
     // has a position. Removes the spatial filter.
     virtual bool GetDataExtent(OGREnvelope& extent);
 
+    virtual OGRSpatialReference GetSpatialRef();
+
     OGRFeature* GetFeature(long fid);
 
     long GetFeatureCount(bool onlyvisible = true);

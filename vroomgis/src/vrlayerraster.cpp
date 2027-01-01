@@ -37,6 +37,11 @@ bool vrLayerRaster::IsOK() {
     return true;
 }
 
+OGRSpatialReference vrLayerRaster::GetSpatialRef() {
+    const OGRSpatialReference* mySRS = m_dataset != nullptr ? m_dataset->GetSpatialRef() : nullptr;
+    return mySRS != nullptr ? *mySRS : OGRSpatialReference();
+}
+
 // this function is mostly for vector layers.
 // raster have almost allways data
 bool vrLayerRaster::HasData() {

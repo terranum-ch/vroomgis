@@ -18,6 +18,7 @@
 #include <gtest/gtest.h>
 
 #include "test_param.h"
+#include "vrlayervector.h"
 #include "vroomgis.h"
 
 class ViewerLayerManager : public ::testing::Test {
@@ -170,4 +171,114 @@ TEST_F(ViewerLayerManager, WithoutTocAndDisplay) {
     EXPECT_FALSE(m_ViewManager->Zoom(vrRealRect(0, 10, 10, -10)));
     EXPECT_FALSE(m_ViewManager->ZoomOut(vrRealRect(0, 10, 10, -10)));
     EXPECT_EQ(m_ViewManager->Select(wxRect(0, 0, 10, 10)), wxNOT_FOUND);
+}
+
+// Warning displayed when the coordinate systems are different
+class ViewerLayerManagerSRS : public ::testing::Test {
+  protected:
+    class LogCounter : public wxLog {
+      public:
+        wxArrayString m_warnings;
+
+      protected:
+        void DoLogRecord(wxLogLevel level, const wxString& msg, const wxLogRecordInfo& info) override {
+            if (level == wxLOG_Warning) {
+                m_warnings.Add(msg);
+            }
+        }
+    };
+
+    vrLayerManager* m_LayerManager = nullptr;
+    vrViewerLayerManager* m_ViewManager = nullptr;  // deleted by m_LayerManager
+    LogCounter* m_Log = nullptr;
+    wxLog* m_OldLog = nullptr;
+    wxArrayString m_Files;
+
+    void SetUp() override {
+        m_Log = new LogCounter();
+        m_OldLog = wxLog::SetActiveTarget(m_Log);
+        m_LayerManager = new vrLayerManager();
+        m_ViewManager = new vrViewerLayerManager(m_LayerManager, nullptr, nullptr);
+    }
+
+    void TearDown() override {
+        delete m_LayerManager;
+        for (const wxString& file : m_Files) {
+            wxRemoveFile(file);
+        }
+        delete wxLog::SetActiveTarget(m_OldLog);
+    }
+
+    // srs: any definition supported by OGRSpatialReference::SetFromUserInput(), or empty. Returns the warnings count.
+    size_t AddRaster(const wxString& name, const wxString& srs) {
+        const wxFileName file(UNIT_TESTING_PATH_OUTPUT, "srs_" + name);
+        m_Files.Add(file.GetFullPath());
+        {
+            GDALDatasetUniquePtr dataset(GetGDALDriverManager()->GetDriverByName("GTiff")->Create(
+                file.GetFullPath().utf8_str(), 5, 5, 1, GDT_Float32, nullptr));
+            double gt[6] = {0, 1, 0, 0, 0, -1};
+            dataset->SetGeoTransform(gt);
+            if (!srs.IsEmpty()) {
+                OGRSpatialReference reference;
+                EXPECT_EQ(reference.SetFromUserInput(srs.utf8_str()), OGRERR_NONE);
+                EXPECT_EQ(dataset->SetSpatialRef(&reference), CE_None);
+            }
+        }
+        EXPECT_TRUE(m_LayerManager->Open(file));
+        EXPECT_TRUE(m_ViewManager->Add(-1, m_LayerManager->GetLayer(file)));
+        return m_Log->m_warnings.GetCount();
+    }
+};
+
+TEST_F(ViewerLayerManagerSRS, Different) {
+    EXPECT_EQ(AddRaster("lv95.tif", "EPSG:2056"), 0u);
+    ASSERT_EQ(AddRaster("lv03.tif", "EPSG:21781"), 1u);
+    for (const char* text : {"srs_lv95.tif", "CH1903+ / LV95", "srs_lv03.tif", "CH1903 / LV03"}) {
+        EXPECT_TRUE(m_Log->m_warnings[0].Contains(text)) << m_Log->m_warnings[0];
+    }
+    // same coordinate systems as one of the layers: no new warning
+    EXPECT_EQ(AddRaster("lv95_2.tif", "EPSG:2056"), 1u);
+    EXPECT_EQ(AddRaster("lv03_2.tif", "EPSG:21781"), 1u);
+    EXPECT_EQ(AddRaster("wgs84.tif", "EPSG:4326"), 2u);
+}
+
+TEST_F(ViewerLayerManagerSRS, SameOrUnknown) {
+    EXPECT_EQ(AddRaster("unknown.tif", ""), 0u);
+    EXPECT_EQ(AddRaster("lv95.tif", "EPSG:2056"), 0u);
+    EXPECT_EQ(AddRaster("unknown2.tif", ""), 0u);
+    EXPECT_EQ(AddRaster("lv95_height.tif", "EPSG:2056+5728"), 0u) << m_Log->m_warnings.Last();
+}
+
+// The .prj files written by ArcGIS use other names for the same coordinate system
+TEST_F(ViewerLayerManagerSRS, SameInShapefile) {
+    OGRSpatialReference srs;
+    ASSERT_EQ(srs.importFromEPSG(2056), OGRERR_NONE);
+    char* wkt = nullptr;
+    const char* const options[] = {"FORMAT=WKT1_ESRI", nullptr};
+    ASSERT_EQ(srs.exportToWkt(&wkt, options), OGRERR_NONE);
+    const wxString esri = wxString::FromUTF8(wkt);
+    CPLFree(wkt);
+    ASSERT_TRUE(esri.Contains("CH1903+_LV95")) << esri;
+    EXPECT_EQ(AddRaster("lv95.tif", "EPSG:2056"), 0u);
+
+    const wxFileName file(UNIT_TESTING_PATH_OUTPUT, "srs_points.shp");
+    {
+        vrLayerVectorOGR layer;
+        ASSERT_TRUE(layer.Create(file, wkbPoint));
+        OGRPoint point(2600000, 1200000);
+        layer.AddFeature(&point);
+    }
+    for (const char* ext : {"shp", "shx", "dbf", "prj"}) {
+        wxFileName other(file);
+        other.SetExt(ext);
+        m_Files.Add(other.GetFullPath());
+    }
+    wxFile prj(m_Files.Last(), wxFile::write);
+    ASSERT_TRUE(prj.Write(esri));
+    prj.Close();
+    ASSERT_TRUE(m_LayerManager->Open(file));
+    vrLayer* layer = m_LayerManager->GetLayer(file);
+    EXPECT_FALSE(layer->GetSpatialRef().IsEmpty());
+    EXPECT_TRUE(m_ViewManager->Add(-1, layer));
+    EXPECT_EQ(m_Log->m_warnings.GetCount(), 0u) << m_Log->m_warnings.Last();
 }

@@ -70,6 +70,8 @@ class vrLayerRaster : public vrLayer {
 
     double GetPixelHeight();
 
+    virtual OGRSpatialReference GetSpatialRef();
+
     virtual bool IsOK();
 
     virtual bool HasData();

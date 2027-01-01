@@ -70,6 +70,9 @@ class vrViewerLayerManager : public wxEvtHandler {
 
     bool _GetLayersExtent(bool onlyvisible);
 
+    // Logs a warning if layer can't be superimposed on the layers already added
+    void _CheckSpatialRef(vrLayer* layer);
+
     wxBitmap* _MergeBitmapData();
 
     int _ReloadThread(long& vectorcount);

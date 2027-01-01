@@ -62,6 +62,11 @@ bool vrLayerVector::IsOK() {
     return true;
 }
 
+OGRSpatialReference vrLayerVector::GetSpatialRef() {
+    const OGRSpatialReference* mySRS = m_layer != nullptr ? m_layer->GetSpatialRef() : nullptr;
+    return mySRS != nullptr ? *mySRS : OGRSpatialReference();
+}
+
 bool vrLayerVector::HasData() {
     return GetFeatureCount(false) > 0;
 }
