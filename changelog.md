@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tree TOC: groups can be renamed and removed (their layers are kept) from the contextual menu, and added from the empty area of the tree.
 - Tree TOC: `GetStructure()`, `SetStructure()` and `ClearGroups()`, to save and restore the groups.
 - Tree TOC: dropping a layer or a group on the empty area moves it out of its group, at the end.
-- Tree TOC: icon for the type of layer (points, lines, polygons, image, elevation, C2D). Applications can add their own with `AddLayerImage()` and `GetLayerImage()`.
+- Tree TOC: icon for the type of layer (points, lines, polygons, image, elevation, C2D, WMS). Applications can add their own with `AddLayerImage()` and `GetLayerImage()`.
 - Raster tools, backported from ColtopGIS: merging DEMs and creating hillshades (`vrDEMOperations`), reprojecting rasters (`vrReprojection`), with their dialogs (`vrDEMMergeDlg`, `vrHillshadeDlg` and `vrReprojectDlg` in `dialogs/`) (#12).
 - TOC: "Properties..." in the contextual menu of a layer displays its description (`vrLayerInfo`, `vrLayerInfoRaster`, `vrLayerInfoVector` and `vrLayerInfoDlg`)(#13).
 - A warning is displayed when a layer is added with a coordinate system different from the other layers (`vrLayer::GetSpatialRef()`).

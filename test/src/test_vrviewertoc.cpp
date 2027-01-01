@@ -392,6 +392,23 @@ TEST_F(ViewerTOCTree, LayerImages) {
     }
 }
 
+// The server isn't contacted when the XML file is opened
+TEST_F(ViewerTOCTree, LayerImageWMS) {
+    const wxFileName myFile(GetTestOutputDir(), "toc_wms.xml");
+    {
+        wxFile myXML(myFile.GetFullPath(), wxFile::write);
+        ASSERT_TRUE(myXML.Write(
+            "<GDAL_WMS><Service name=\"WMS\"><Version>1.3.0</Version><ServerUrl>http://localhost/?</ServerUrl>"
+            "<Layers>test</Layers><CRS>EPSG:2056</CRS><ImageFormat>image/jpeg</ImageFormat></Service>"
+            "<DataWindow><UpperLeftX>2480000</UpperLeftX><UpperLeftY>1300000</UpperLeftY>"
+            "<LowerRightX>2840000</LowerRightX><LowerRightY>1070000</LowerRightY>"
+            "<SizeX>36000</SizeX><SizeY>23000</SizeY></DataWindow><BandsCount>3</BandsCount></GDAL_WMS>"));
+    }
+    ASSERT_TRUE(m_layerManager->Open(myFile));
+    ASSERT_TRUE(m_viewerManager->Add(-1, m_layerManager->GetLayer(myFile)));
+    EXPECT_EQ(m_toc->m_tree->GetItemImage(ItemOf(m_viewerManager->GetRenderer(0))), vrVIEWERTOC_IMAGE_WMS);
+}
+
 TEST_F(ViewerTOCTree, StateAndImageKeptWhenMoved) {
     ASSERT_TRUE(m_toc->AddGroup("G"));
     m_toc->_SetVisible(ItemOf(m_renderers[0]), false);
@@ -476,7 +493,7 @@ TEST_F(ViewerTOCTree, HiddenGroupContentChanges) {
 
 TEST_F(ViewerTOCTree, AddLayerImage) {
     int myFirst = m_toc->AddLayerImage(wxBitmapBundle::FromBitmap(wxBitmap(16, 16)));
-    EXPECT_EQ(myFirst, vrVIEWERTOC_IMAGE_COLTOP + 1);
+    EXPECT_EQ(myFirst, vrVIEWERTOC_IMAGE_WMS + 1);
     EXPECT_EQ(m_toc->AddLayerImage(wxBitmapBundle::FromBitmap(wxBitmap(16, 16))), myFirst + 1);
 }
 

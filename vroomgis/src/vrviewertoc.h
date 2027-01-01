@@ -172,7 +172,8 @@ enum vrVIEWERTOC_IMAGES_TYPES {
     vrVIEWERTOC_IMAGE_POLYGON,
     vrVIEWERTOC_IMAGE_RASTER,
     vrVIEWERTOC_IMAGE_ELEVATION,
-    vrVIEWERTOC_IMAGE_COLTOP
+    vrVIEWERTOC_IMAGE_COLTOP,
+    vrVIEWERTOC_IMAGE_WMS
 };
 
 // check box of an item, displayed before the icon (state image of the wxTreeCtrl)

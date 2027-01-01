@@ -26,7 +26,8 @@ class vrBitmaps {
         POLYGON,
         RASTER,
         ELEVATION,
-        COLTOP
+        COLTOP,
+        WMS
     };
 
     enum ID_CURSORS {

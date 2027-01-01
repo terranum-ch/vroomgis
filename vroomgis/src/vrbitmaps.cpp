@@ -34,6 +34,8 @@ wxString vrBitmaps::SvgToc[] = {
     R"(<svg height="20" width="20" version="1.1" xmlns="http://www.w3.org/2000/svg"><path d="M1.5 16L7.5 5L11 11.5L13 8.5L18.5 16Z" style="fill:%s"/></svg>)",
     // COLTOP (orientations colour wheel)
     R"(<svg height="20" width="20" version="1.1" xmlns="http://www.w3.org/2000/svg"><path d="M10 10L17 10A7 7 0 0 1 13.5 16.06Z" style="fill:#e6352b"/><path d="M10 10L13.5 16.06A7 7 0 0 1 6.5 16.06Z" style="fill:#e8c51c"/><path d="M10 10L6.5 16.06A7 7 0 0 1 3 10Z" style="fill:#3fae49"/><path d="M10 10L3 10A7 7 0 0 1 6.5 3.94Z" style="fill:#28b4c8"/><path d="M10 10L6.5 3.94A7 7 0 0 1 13.5 3.94Z" style="fill:#3a5fd0"/><path d="M10 10L13.5 3.94A7 7 0 0 1 17 10Z" style="fill:#c13fc0"/><circle cx="10" cy="10" r="7" style="fill:none;stroke:%s;stroke-width:1"/></svg>)",
+    // WMS (globe)
+    R"(<svg height="20" width="20" version="1.1" xmlns="http://www.w3.org/2000/svg"><path d="M2.5 10A7.5 7.5 0 1 0 17.5 10A7.5 7.5 0 1 0 2.5 10ZM6.75 10A3.25 7.5 0 1 0 13.25 10A3.25 7.5 0 1 0 6.75 10ZM2.5 10H17.5" style="fill:none;stroke:%s;stroke-width:1.3"/></svg>)",
 };
 
 wxString vrBitmaps::SvgCursors[] = {

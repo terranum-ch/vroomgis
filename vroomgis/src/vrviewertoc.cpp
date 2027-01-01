@@ -645,7 +645,8 @@ void vrViewerTOCTree::_InitBitmapList() {
     // same order as vrVIEWERTOC_IMAGES_TYPES
     m_images.clear();
     for (vrBitmaps::ID_TOC myId : {vrBitmaps::FOLDER, vrBitmaps::POINT, vrBitmaps::LINE, vrBitmaps::POLYGON,
-                                   vrBitmaps::RASTER, vrBitmaps::ELEVATION, vrBitmaps::COLTOP}) {
+                                   vrBitmaps::RASTER, vrBitmaps::ELEVATION, vrBitmaps::COLTOP,
+                                   vrBitmaps::WMS}) {
         m_images.push_back(vrBitmaps::GetTocBundle(myId));
     }
     m_tree->SetImages(m_images);
@@ -690,6 +691,9 @@ int vrViewerTOCTree::GetLayerImage(vrRenderer* renderer) {
 
         case vrDRIVER_RASTER_C2D:
             return vrVIEWERTOC_IMAGE_COLTOP;
+
+        case vrDRIVER_RASTER_WMS:
+            return vrVIEWERTOC_IMAGE_WMS;
 
         default: {
             vrLayerRasterGDAL* myRaster = dynamic_cast<vrLayerRasterGDAL*>(myLayer);
